@@ -289,7 +289,7 @@ describe('fallback (no key)', () => {
 });
 
 describe('Fix 1 — dimension names and the fix-first rule', () => {
-  it('the system prompt carries all six dimensions with id, exact name and what each measures', () => {
+  it('the system prompt carries all seven dimensions with id, exact name and what each measures', () => {
     const { system } = buildRecommendationPrompt(MEDIAN, NO_NUDGE, ans(MEDIAN));
     for (const d of dimensions) expect(system).toContain(`- ${d.id} ${d.name}: ${d.measures}.`);
     expect(system).toMatch(/refer to a dimension only as its id plus its exact name/i);
@@ -530,9 +530,9 @@ describe('Fix 2 — a score narrative computed in code', () => {
     expect(text).toMatch(/largest weighted shortfall|No dimension has a weighted shortfall/);
     expect(text).toMatch(/top fix-first move|no move is flagged/);
   });
-  it('the strong persona: D4 is the largest contributor (25.5 of 78) and the flat ranking is qualified (issue 2)', () => {
+  it('the strong persona: D4 is the largest contributor (23.8 of 77) and the flat ranking is qualified (issue 2)', () => {
     const s = deterministicSummary(STRONG);
-    expect(s.sentences.join(' ')).toContain('D4 Governance & compliance, with 25.5 of its 78 points');
+    expect(s.sentences.join(' ')).toContain('D4 Governance & compliance, with 23.8 of its 77 points');
     expect(s.flatNote).toMatch(/No dimension is a clear priority/);
   });
   it('spec ruling 5: the imbalance note shows at a gap of exactly 5', () => {

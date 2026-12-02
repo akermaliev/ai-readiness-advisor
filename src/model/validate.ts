@@ -140,7 +140,7 @@ function roadmap(c: Collector, raw: unknown): Roadmap {
         // "Q1.3" and "1.3" are the same question.
         const canonical = canonicalOf(QUESTION_IDS, typeof q === 'string' ? q.trim().replace(/^q/i, '') : q);
         if (canonical !== undefined) return [canonical];
-        c.errors.push(`${at}.unlockAnswers[${j}] ${shown(q)} is not a question id (use "1.1" to "6.4")`);
+        c.errors.push(`${at}.unlockAnswers[${j}] ${shown(q)} is not a question id (use "1.1" to "7.4")`);
         return [];
       });
       return { useCaseTitle: c.str(d, 'useCaseTitle', at), until: c.str(d, 'until', at), unlockAnswers: [...new Set(unlockAnswers)] };
@@ -180,7 +180,7 @@ const NAME_BEFORE: Readonly<Record<DimensionId, RegExp>> = Object.fromEntries(
 function checkDimensionReferences(text: string | null, at: string, errors: string[]): void {
   if (text === null) return;
   const bad = new Set<DimensionId>();
-  for (const m of text.matchAll(/\bD([1-6])\b/g)) {
+  for (const m of text.matchAll(/\bD([1-7])\b/g)) {
     const id = `D${m[1] ?? ''}` as DimensionId;
     const start = m.index ?? 0;
     const ok = NAME_AFTER[id].test(text.slice(start + m[0].length)) || NAME_BEFORE[id].test(text.slice(0, start));

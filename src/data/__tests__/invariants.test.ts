@@ -11,12 +11,13 @@ import { bands, compensationBands } from '../bands';
 import { backOfficeExamples } from '../backOfficeExamples';
 import type { DimensionId, QuestionId, SizeBand } from '../types';
 
-const DIMS: readonly DimensionId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'];
+const DIMS: readonly DimensionId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
 const SIZES: readonly SizeBand[] = sizeBands.map((s) => s.id);
 const ALL_QUESTION_IDS: readonly QuestionId[] = [
   '1.1', '1.2', '1.3', '1.4', '2.1', '2.2', '2.3', '2.4',
   '3.1', '3.2', '3.3', '3.4', '4.1', '4.2', '4.3', '4.4',
   '5.1', '5.2', '5.3', '5.4', '6.1', '6.2', '6.3', '6.4',
+  '7.1', '7.2', '7.3', '7.4',
 ];
 const sumOver = (rec: Readonly<Record<DimensionId, number>>): number =>
   DIMS.reduce((acc, d) => acc + rec[d], 0);
@@ -43,10 +44,14 @@ describe('weight profiles', () => {
   it('the anchor band (50-250) is all zeros', () => {
     for (const d of DIMS) expect(sizeModifiers['50-250'][d]).toBe(0);
   });
+
+  it('v1.4: D7 has no size shift in any band', () => {
+    for (const size of SIZES) expect(sizeModifiers[size].D7, size).toBe(0);
+  });
 });
 
 describe('question bank', () => {
-  it('has exactly the 24 question ids, each once', () => {
+  it('has exactly the 28 question ids, each once', () => {
     expect(questionBank.map((q) => q.id)).toEqual(ALL_QUESTION_IDS);
   });
 
@@ -74,7 +79,7 @@ describe('question bank', () => {
     }
   });
 
-  it('defines all six dimensions', () => {
+  it('defines all seven dimensions', () => {
     expect(dimensions.map((d) => d.id)).toEqual(DIMS);
   });
 });

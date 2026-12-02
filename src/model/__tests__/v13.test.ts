@@ -8,7 +8,7 @@ import { hasUnprintable, pdfText } from '../../pdf/pdfText';
 import type { MessagesRequest, Transport, TransportResult } from '../client';
 import { buildFallbackRecommendations } from '../fallback';
 import { applyGateVerification } from '../gateVerification';
-import { buildRecommendationPrompt } from '../prompt';
+import { answersBlock, buildRecommendationPrompt } from '../prompt';
 import { requestRecommendations } from '../recommend';
 import { buildRoadmapView } from '../roadmapView';
 import { MODEL_RESPONSE_SCHEMA } from '../schema';
@@ -48,12 +48,35 @@ const text = (r: TransportResult & { ok: true }) => r;
 const ok = (body: unknown, stopReason = 'end_turn'): TransportResult =>
   text({ ok: true, text: typeof body === 'string' ? body : JSON.stringify(body), stopReason, blockTypes: ['text'], outputTokens: 1, thinkingTokens: 0 });
 
+describe('v1.4 — Q4.2 = 3 ("Yes, with documented controls") counts as a top answer in the model input', () => {
+  it('is marked "top option" like a top-option answer, and a deferral may not wait on it', () => {
+    expect(STRONG_IN.rubricAnswers['4.2']).toBe(3);
+    expect(answersBlock(STRONG_IN)).toContain('Selected: "Yes, with documented controls" (top option)');
+    const p = buildRecommendationPrompt(STRONG, NO_NUDGE, STRONG_IN);
+    expect(p.system + p.user).toContain('Selected: "Yes, with documented controls" (top option)');
+    expect(p.belowTop).not.toContain('4.2');
+    // The other Q4.2 answers below 5 are still marked below the top option.
+    for (const points of [0, 4] as const) {
+      expect(answersBlock({ ...STRONG_IN, rubricAnswers: { ...STRONG_IN.rubricAnswers, '4.2': points } }))
+        .toMatch(/Q4\.2 .* \(below the top option \("None"\)\)/);
+    }
+  });
+
+  it('gates G-H1 and G-F3 are unaffected: Q4.2 = 3 with no written policy still fires them', () => {
+    const rubricAnswers = { ...STRONG_IN.rubricAnswers, '4.1': 1 } as const;
+    const status = (industry: 'healthcare' | 'financial', id: string) =>
+      computeReadiness({ ...STRONG_IN, rubricAnswers, industry }).gates.find((g) => g.id === id)?.status;
+    expect(status('healthcare', 'G-H1')).toBe('blocked');
+    expect(status('financial', 'G-F3')).toBe('warned-severe');
+  });
+});
+
 describe('v1.3 — reply contract', () => {
   it('the schema requires the pilot success measure, stop condition and goal note, and question ids on deferrals', () => {
     const roadmap = (MODEL_RESPONSE_SCHEMA.properties as Record<string, { properties: Record<string, { required?: string[]; items?: { required: string[]; properties: Record<string, { items: { enum: string[] } }> } }> }>).roadmap;
     expect(roadmap?.properties.pilotFirst?.required).toEqual(['useCaseTitle', 'rationale', 'successMeasure', 'stopCondition', 'goalNote']);
     expect(roadmap?.properties.defer?.items?.required).toEqual(['useCaseTitle', 'until', 'unlockAnswers']);
-    expect(roadmap?.properties.defer?.items?.properties.unlockAnswers?.items.enum).toHaveLength(24);
+    expect(roadmap?.properties.defer?.items?.properties.unlockAnswers?.items.enum).toHaveLength(28);
   });
 
   it('a deferral may only wait on answers below the top option; "Q1.3" and "1.3" are the same id', () => {
@@ -81,7 +104,7 @@ describe('v1.3 — reply contract', () => {
     const below = STRONG.dimensions.find((d) => d.normalized < SENSITIVITY_TARGET && d.id !== p.fixFirst);
     const above = STRONG.dimensions.find((d) => d.normalized >= SENSITIVITY_TARGET);
     expect(below && above).toBeTruthy();
-    const names: Record<string, string> = { D1: 'Data maturity & accessibility', D2: 'Integration architecture', D3: 'Process definition', D4: 'Governance & compliance', D5: 'Team & tooling capacity', D6: 'Strategy & sponsorship' };
+    const names: Record<string, string> = { D1: 'Data maturity & accessibility', D2: 'Integration architecture', D3: 'Process definition', D4: 'Governance & compliance', D5: 'Talent & capacity', D6: 'Strategy & sponsorship', D7: 'Culture & change readiness' };
     expect(parseModelReply(JSON.stringify(reply(`Optional: ${below?.id} ${names[below?.id ?? '']}.`)), p).ok).toBe(true);
     const wrong = parseModelReply(JSON.stringify(reply(`Optional: ${above?.id} ${names[above?.id ?? '']}.`)), p);
     expect(!wrong.ok && wrong.errors.join('\n')).toMatch(/must be null or name one dimension below adequate/);

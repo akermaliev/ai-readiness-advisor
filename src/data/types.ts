@@ -13,8 +13,8 @@
  * Dimensions, industries, sizes
  * ------------------------------------------------------------------ */
 
-/** The six dimensions. Methodology → The Six Dimensions. */
-export type DimensionId = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6';
+/** The seven dimensions. Methodology → The Six Dimensions, plus D7 (v1.4). */
+export type DimensionId = 'D1' | 'D2' | 'D3' | 'D4' | 'D5' | 'D6' | 'D7';
 
 /** The five industry profiles. Methodology → Industry Weight Profiles. */
 export type IndustryId =
@@ -31,7 +31,7 @@ export type IndustryId =
  */
 export type SizeBand = 'lt-50' | '50-250' | '250-1000' | '1000-2000';
 
-/** Human-readable metadata for a dimension. Methodology → The Six Dimensions. */
+/** Human-readable metadata for a dimension. Methodology → The Six Dimensions, plus D7 (v1.4). */
 export interface Dimension {
   readonly id: DimensionId;
   readonly name: string;
@@ -52,7 +52,8 @@ export type QuestionId =
   | '3.1' | '3.2' | '3.3' | '3.4'
   | '4.1' | '4.2' | '4.3' | '4.4'
   | '5.1' | '5.2' | '5.3' | '5.4'
-  | '6.1' | '6.2' | '6.3' | '6.4';
+  | '6.1' | '6.2' | '6.3' | '6.4'
+  | '7.1' | '7.2' | '7.3' | '7.4';
 
 /** "Each question is worth 0-5 points." */
 export type OptionPoints = 0 | 1 | 2 | 3 | 4 | 5;
@@ -88,10 +89,10 @@ export type RubricAnswers = Readonly<Record<QuestionId, OptionPoints>>;
  * Weights
  * ------------------------------------------------------------------ */
 
-/** Base industry weights. Each profile's six values sum to exactly 100. */
+/** Base industry weights. Each profile's seven values sum to exactly 100. */
 export type WeightProfile = Readonly<Record<DimensionId, number>>;
 
-/** Size deltas applied on top of a base profile. Each band's six values sum to exactly 0. */
+/** Size deltas applied on top of a base profile. Each band's seven values sum to exactly 0. */
 export type SizeModifier = Readonly<Record<DimensionId, number>>;
 
 /** Resolved weights: `baseWeight_i(industry) + sizeModifier_i(sizeBand)`. Stage 2 produces these. */
@@ -276,7 +277,7 @@ export interface CompensationBand {
  * Inputs — three categories, not two (spec ruling 2), plus one unscored fact
  *
  *   Profile inputs (industry, size)  shape scoring, contribute no points
- *   Rubric inputs (24 answers)       the only things scored
+ *   Rubric inputs (28 answers)       the only things scored
  *   Governance facts (v1.1)          feed gates and consistency checks, earn no points
  *   Intent inputs (problem stmt)     never touch scoring, only the prompt
  * ------------------------------------------------------------------ */
@@ -353,7 +354,7 @@ export interface DimensionScore {
 }
 
 export interface DispersionResult {
-  /** Population standard deviation of the six unweighted normalized scores. */
+  /** Population standard deviation of the seven unweighted normalized scores. */
   readonly sigma: number;
   readonly range: number;
   /** True when `sigma > 20`. */

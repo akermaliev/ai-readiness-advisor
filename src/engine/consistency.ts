@@ -5,7 +5,7 @@ import { DIMENSION_IDS, type DimensionScores } from './dimensions';
 import type { GovernanceFacts } from './gateEvaluation';
 
 /**
- * C1-C6, in declaration order. C4 fires on every dimension ≥ 80 OR band Mature (spec ruling 3).
+ * C1-C6, in declaration order. C4 fires on every dimension (all seven, D7 included) ≥ 80 OR band Mature (spec ruling 3).
  * C6 (v1.1, issue 9) reads the unscored impact-assessment fact; Q4.2 ≤ 4 per spec ruling 6.
  */
 export function runConsistencyChecks(

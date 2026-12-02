@@ -1,5 +1,5 @@
 /**
- * Stage 1 — the 5 × 6 base industry weight table.
+ * Stage 1 — the 5 × 7 base industry weight table.
  *
  * Transcribed from "AI Readiness Advisor — Scoring Methodology Specification"
  * → Industry Weight Profiles → The profiles.
@@ -8,7 +8,10 @@
  * runtime by Stage 2's `resolveWeights(industry, sizeBand)` — deliberately not
  * pre-crossed, per Technical Requirements → Stage 1.
  *
- * Invariant (asserted in the Stage 1 test): each profile's six values sum to exactly 100.
+ * Invariant (asserted in the Stage 1 test): each profile's seven values sum to exactly 100.
+ *
+ * v1.4: D7 Culture & change readiness added; the other six were rescaled so each row
+ * still sums to 100.
  *
  * Honesty constraint from the methodology: these weights are the project's own
  * criticality estimates, not derived from a validated empirical study. The UI must
@@ -22,11 +25,11 @@ import type { IndustryId, IndustryProfile, WeightProfile } from './types';
  * AI initiative in this sector. It does NOT express discriminating power.
  */
 export const weightProfiles = {
-  'tech-saas': { D1: 20, D2: 25, D3: 15, D4: 10, D5: 15, D6: 15 },
-  healthcare: { D1: 25, D2: 15, D3: 10, D4: 30, D5: 10, D6: 10 },
-  financial: { D1: 20, D2: 15, D3: 15, D4: 30, D5: 10, D6: 10 },
-  'retail-ecommerce': { D1: 30, D2: 20, D3: 15, D4: 15, D5: 10, D6: 10 },
-  'manufacturing-logistics': { D1: 30, D2: 25, D3: 15, D4: 10, D5: 10, D6: 10 },
+  'tech-saas': { D1: 18, D2: 23, D3: 14, D4: 9, D5: 14, D6: 14, D7: 8 },
+  healthcare: { D1: 23, D2: 13, D3: 9, D4: 27, D5: 9, D6: 9, D7: 10 },
+  financial: { D1: 18, D2: 14, D3: 14, D4: 28, D5: 9, D6: 9, D7: 8 },
+  'retail-ecommerce': { D1: 27, D2: 18, D3: 14, D4: 13, D5: 9, D6: 9, D7: 10 },
+  'manufacturing-logistics': { D1: 27, D2: 23, D3: 13, D4: 9, D5: 9, D6: 9, D7: 10 },
 } as const satisfies Record<IndustryId, WeightProfile>;
 
 /** The five industries in display order, with the doc's one-line tooltip rationale. */

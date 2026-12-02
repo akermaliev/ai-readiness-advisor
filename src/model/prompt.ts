@@ -5,7 +5,7 @@
  * ScoringOutput; the selected option label for every rubric question, grouped by dimension,
  * plus the unscored impact-assessment answer; the problem statement; and the constraints
  * needed to honor them — active gates with effect text, the category vocabulary with
- * definitions, the six dimensions' names, the fix-first dimension, and the back-office
+ * definitions, the seven dimensions' names, the fix-first dimension, and the back-office
  * fixture when the nudge is active. The answers are readiness inputs, not intent, and the
  * score is still computed only in code. Gates are verified again in code after it responds.
  */
@@ -16,6 +16,7 @@ import { BACK_OFFICE_NUDGE_FUNCTIONS } from '../data/problemStatementOptions';
 import { dimensions, impactAssessmentQuestion, questionBank, questionsByDimension } from '../data/questionBank';
 import type { BackOfficeFixture, DimensionId, ProblemStatement, QuestionId, ReadinessInput, ScoringOutput } from '../data/types';
 import { useCaseCategoryDefinitions, useCaseCategoryLabels } from '../data/useCaseCategories';
+import { isTopAnswer } from '../engine/maturity';
 import { dimensionLabel } from '../report/lookups';
 import { fixFirstDimension, isFlatSensitivity } from './summary';
 import { USE_CASE_CATEGORIES } from './vocabulary';
@@ -74,7 +75,7 @@ const SCHEMA = `{
       "implementationRisk": "low | medium | high",
       "riskDrivers": ["string"],
       "governanceFlags": [{ "type": "data-sensitivity | compliance | reliability | oversight", "note": "string, <= 25 words" }],
-      "dependsOnDimension": "D1 | D2 | D3 | D4 | D5 | D6 — the ONE dimension this use case most depends on",
+      "dependsOnDimension": "D1 | D2 | D3 | D4 | D5 | D6 | D7 — the ONE dimension this use case most depends on",
       "isBackOfficeAlternative": false
     }
   ],
@@ -94,7 +95,7 @@ const SCHEMA = `{
   ]
 }`;
 
-/** The six dimensions: id, exact name, and what each measures. From data/questionBank.ts. */
+/** The seven dimensions: id, exact name, and what each measures. From data/questionBank.ts. */
 function dimensionBlock(): string {
   return dimensions.map((d) => `- ${d.id} ${d.name}: ${d.measures}.`).join('\n');
 }
@@ -102,13 +103,15 @@ function dimensionBlock(): string {
 /**
  * A4: each question's selected option label, grouped by dimension. Answers below the top
  * option are marked, so the model can cite real gaps and never present a top answer as one.
+ * v1.4: "top" is `isTopAnswer`, so Q4.2 = 3 ("Yes, with documented controls") is marked as a
+ * top option too. Gates still read the raw answer.
  */
 export function answersBlock(answers: SelectedAnswers): string {
   const dims = dimensions.map((d) => {
     const lines = questionsByDimension[d.id].map((q) => {
       const selected = q.options.find((o) => o.points === answers.rubricAnswers[q.id]);
       const top = q.options[q.options.length - 1];
-      const mark = selected === top ? 'top option' : `below the top option ("${top?.label ?? ''}")`;
+      const mark = isTopAnswer(q.id, answers.rubricAnswers[q.id]) ? 'top option' : `below the top option ("${top?.label ?? ''}")`;
       return `  - Q${q.id} ${q.prompt} Selected: "${selected?.label ?? 'unanswered'}" (${mark})`;
     });
     return `${d.id} ${d.name}:\n${lines.join('\n')}`;
@@ -143,7 +146,7 @@ export function buildRecommendationPrompt(output: ScoringOutput, problem: Proble
   const flat = isFlatSensitivity(output);
   const belowAdequate = output.dimensions.filter((d) => d.normalized < SENSITIVITY_TARGET).map((d) => d.id);
   const belowTop = questionBank
-    .filter((q) => answers.rubricAnswers[q.id] < Math.max(...q.options.map((o) => o.points)))
+    .filter((q) => !isTopAnswer(q.id, answers.rubricAnswers[q.id]))
     .map((q) => q.id);
 
   const blocked = output.gates.filter((g) => g.status === 'blocked');
@@ -174,7 +177,7 @@ export function buildRecommendationPrompt(output: ScoringOutput, problem: Proble
 
 The readiness assessment was computed deterministically in code before you were called, and the report already states every score, contribution and ranking. You recommend against it. Rules you must follow:
 1. Do not recompute, restate, quote or characterize any score, contribution, shortfall, delta or ranking anywhere in your use cases or roadmap. No numbers from the assessment. The report shows them; a restatement can only add errors.
-2. Refer to a dimension only as its id plus its exact name, e.g. "D2 Integration architecture". Never rename, paraphrase or reinterpret a dimension, and never attach a different meaning to an id. The six dimensions are listed below.
+2. Refer to a dimension only as its id plus its exact name, e.g. "D2 Integration architecture". Never rename, paraphrase or reinterpret a dimension, and never attach a different meaning to an id. The seven dimensions are listed below.
 3. Follow the fix-first rule below exactly.
 4. Do not recommend any use case in an excluded category (listed below). For categories that are excluded but relevant to what the company asked for, add a "blockedAcknowledged" entry naming the use case that would have fit, its category, the gate, and what would unblock it.
 5. Respect every warning below; they narrow what you may recommend.

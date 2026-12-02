@@ -1,5 +1,5 @@
 /**
- * Stage 1 — the 24-question intake rubric.
+ * Stage 1 — the 28-question intake rubric (24 from the methodology, plus D7's four in v1.4).
  *
  * Transcribed from "AI Readiness Advisor — Scoring Methodology Specification"
  * → Intake Question Bank. Option labels and point values are verbatim.
@@ -10,7 +10,7 @@
 
 import type { Dimension, DimensionId, ImpactAssessmentStatus, Question } from './types';
 
-/** Methodology → The Six Dimensions. */
+/** Methodology → The Six Dimensions, plus D7 Culture & change readiness (v1.4). */
 export const dimensions = [
   {
     id: 'D1',
@@ -41,7 +41,8 @@ export const dimensions = [
   },
   {
     id: 'D5',
-    name: 'Team & tooling capacity',
+    // v1.4: renamed from "Team & tooling capacity".
+    name: 'Talent & capacity',
     measures:
       'In-house capability to build, validate, and maintain an AI-assisted workflow',
     whySeparate: 'Distinguishes "can pilot" from "can sustain"',
@@ -53,9 +54,17 @@ export const dimensions = [
     whySeparate:
       'Cheap to ask about, strongly predictive, almost always omitted by naive rubrics',
   },
+  {
+    id: 'D7',
+    name: 'Culture & change readiness',
+    measures:
+      'Whether affected staff know what will change, teams experiment and share what they learn, concerns have somewhere to go, and new tools have landed well before',
+    whySeparate:
+      'Distinct from D5: a company can have the skills to build a workflow that the people it touches never adopt',
+  },
 ] as const satisfies readonly Dimension[];
 
-/** All 24 questions, in document order. */
+/** All 28 questions, in document order. */
 export const questionBank = [
   /* ---------------- D1 — Data maturity & accessibility ---------------- */
   {
@@ -252,7 +261,7 @@ export const questionBank = [
     ],
   },
 
-  /* ---------------- D5 — Team & tooling capacity ---------------- */
+  /* ---------------- D5 — Talent & capacity ---------------- */
   {
     id: '5.1',
     dimension: 'D5',
@@ -348,9 +357,60 @@ export const questionBank = [
       { label: 'Redeployment planned', points: 5 },
     ],
   },
+
+  /* ---------------- D7 — Culture & change readiness (v1.4) ---------------- */
+  {
+    id: '7.1',
+    dimension: 'D7',
+    prompt: 'Have the people whose work this process touches been told how AI will change their roles?',
+    options: [
+      { label: 'Not discussed', points: 0 },
+      { label: 'Informally, no specifics', points: 1 },
+      { label: 'General intent communicated', points: 2 },
+      { label: 'Affected roles told specifically', points: 4 },
+      { label: 'Told, with a channel for questions and updates', points: 5 },
+    ],
+  },
+  {
+    id: '7.2',
+    dimension: 'D7',
+    prompt: 'Has any team run an AI experiment in the last 12 months and shared what it learned?',
+    options: [
+      { label: 'No AI use', points: 0 },
+      { label: 'Individuals, unofficially', points: 1 },
+      { label: 'One team, not shared', points: 2 },
+      { label: 'Several, shared with leadership', points: 4 },
+      { label: 'Regular, shared across teams', points: 5 },
+    ],
+  },
+  {
+    id: '7.3',
+    dimension: 'D7',
+    prompt:
+      'When concerns about AI come up (accuracy, jobs, privacy), is there somewhere to raise them and see them acted on?',
+    options: [
+      { label: 'Discouraged or ignored', points: 0 },
+      { label: 'No defined place', points: 1 },
+      { label: 'Raised with managers, no follow-up', points: 2 },
+      { label: 'Defined channel, logged', points: 4 },
+      { label: 'Defined channel, documented responses and changes', points: 5 },
+    ],
+  },
+  {
+    id: '7.4',
+    dimension: 'D7',
+    prompt: 'The last time a major new tool or process was introduced here, what happened?',
+    options: [
+      { label: 'Abandoned or worked around', points: 0 },
+      { label: 'Adopted slowly after pushback', points: 2 },
+      { label: 'Adopted, uneven use', points: 3 },
+      { label: 'Adopted on schedule', points: 4 },
+      { label: 'Adopted and improved using staff feedback', points: 5 },
+    ],
+  },
 ] as const satisfies readonly Question[];
 
-/** The same 24 questions grouped by dimension, in document order. */
+/** The same 28 questions grouped by dimension, in document order. */
 export const questionsByDimension: Readonly<Record<DimensionId, readonly Question[]>> = {
   D1: questionBank.filter((q) => q.dimension === 'D1'),
   D2: questionBank.filter((q) => q.dimension === 'D2'),
@@ -358,6 +418,7 @@ export const questionsByDimension: Readonly<Record<DimensionId, readonly Questio
   D4: questionBank.filter((q) => q.dimension === 'D4'),
   D5: questionBank.filter((q) => q.dimension === 'D5'),
   D6: questionBank.filter((q) => q.dimension === 'D6'),
+  D7: questionBank.filter((q) => q.dimension === 'D7'),
 };
 
 /** Maximum raw score per dimension. 20 for every dimension — asserted by the Stage 1 test. */

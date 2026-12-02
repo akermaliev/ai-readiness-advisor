@@ -13,17 +13,17 @@ import {
 import { resolveWeights } from '../weights';
 import { answers, maxAnswersExcept, scores } from './helpers';
 
-const TECH = resolveWeights('tech-saas', '50-250');        // 20 25 15 10 15 15
-const HEALTH = resolveWeights('healthcare', '50-250');     // 25 15 10 30 10 10
-const FIN = resolveWeights('financial', '50-250');         // 20 15 15 30 10 10
+const TECH = resolveWeights('tech-saas', '50-250');        // 18 23 14 9 14 14 8
+const HEALTH = resolveWeights('healthcare', '50-250');     // 23 13 9 27 9 9 10
+const FIN = resolveWeights('financial', '50-250');         // 18 14 14 28 9 9 8
 
 describe('resolveWeights', () => {
   it('adds the size delta to the base profile', () => {
-    expect(resolveWeights('healthcare', 'lt-50')).toEqual({ D1: 25, D2: 12, D3: 10, D4: 28, D5: 13, D6: 12 });
-    expect(resolveWeights('tech-saas', '1000-2000')).toEqual({ D1: 20, D2: 29, D3: 15, D4: 14, D5: 11, D6: 11 });
+    expect(resolveWeights('healthcare', 'lt-50')).toEqual({ D1: 23, D2: 10, D3: 9, D4: 25, D5: 12, D6: 11, D7: 10 });
+    expect(resolveWeights('tech-saas', '1000-2000')).toEqual({ D1: 18, D2: 27, D3: 14, D4: 13, D5: 10, D6: 10, D7: 8 });
   });
   it('returns the base profile unchanged at the anchor band', () => {
-    expect(HEALTH).toEqual({ D1: 25, D2: 15, D3: 10, D4: 30, D5: 10, D6: 10 });
+    expect(HEALTH).toEqual({ D1: 23, D2: 13, D3: 9, D4: 27, D5: 9, D6: 9, D7: 10 });
   });
   it('rejects an unknown industry at runtime', () => {
     expect(() => resolveWeights('aerospace' as never, '50-250')).toThrow(RangeError);
@@ -35,102 +35,102 @@ describe('normalizeDimension / rawDimensionScores', () => {
     expect([0, 7, 13, 20].map(normalizeDimension)).toEqual([0, 35, 65, 100]);
   });
   it('sums each dimension\'s four answers', () => {
-    const a = answers({ D1: [2, 2, 2, 1], D2: [1, 5, 0, 0], D3: [1, 2, 1, 2], D4: [0, 3, 0, 0], D5: [1, 2, 0, 0], D6: [2, 0, 1, 0] });
-    expect(rawDimensionScores(a)).toEqual({ D1: 7, D2: 6, D3: 6, D4: 3, D5: 3, D6: 3 });
+    const a = answers({ D1: [2, 2, 2, 1], D2: [1, 5, 0, 0], D3: [1, 2, 1, 2], D4: [0, 3, 0, 0], D5: [1, 2, 0, 0], D6: [2, 0, 1, 0], D7: [0, 1, 1, 2] });
+    expect(rawDimensionScores(a)).toEqual({ D1: 7, D2: 6, D3: 6, D4: 3, D5: 3, D6: 3, D7: 4 });
   });
 });
 
 describe('computeArithmetic', () => {
-  it('is the weighted mean: healthcare, d = 80/60/40/100/20/50 -> 20+9+4+30+2+5 = 70', () => {
-    expect(computeArithmetic(scores(80, 60, 40, 100, 20, 50), HEALTH)).toBe(70);
+  it('is the weighted mean: healthcare, d = 80/60/40/100/20/50/69 -> 18.4+7.8+3.6+27+1.8+4.5+6.9 = 70', () => {
+    expect(computeArithmetic(scores(80, 60, 40, 100, 20, 50, 69), HEALTH)).toBe(70);
   });
 });
 
 describe('computeGeometric', () => {
   it('equals the common value when every dimension is equal', () => {
-    expect(computeGeometric(scores(70, 70, 70, 70, 70, 70), TECH)).toBeCloseTo(70, 10);
+    expect(computeGeometric(scores(70, 70, 70, 70, 70, 70, 70), TECH)).toBeCloseTo(70, 10);
   });
-  it('tech, D2 = 25, rest 100 -> 25^0.25 x 100^0.75 = sqrt(5000) = 70.7107', () => {
-    expect(computeGeometric(scores(100, 25, 100, 100, 100, 100), TECH)).toBeCloseTo(Math.sqrt(5000), 10);
+  it('tech, D2 = 25, rest 100 -> 25^0.23 x 100^0.77 = 72.84', () => {
+    expect(computeGeometric(scores(100, 25, 100, 100, 100, 100, 100), TECH)).toBeCloseTo(25 ** 0.23 * 100 ** 0.77, 10);
   });
-  it('floors a zeroed dimension at 1 instead of collapsing to 0: 1^0.2 x 100^0.8 = 10^1.6', () => {
-    const s = computeGeometric(scores(0, 100, 100, 100, 100, 100), TECH);
-    expect(s).toBeCloseTo(10 ** 1.6, 10); // 39.81
+  it('floors a zeroed dimension at 1 instead of collapsing to 0: 1^0.18 x 100^0.82 = 10^1.64', () => {
+    const s = computeGeometric(scores(0, 100, 100, 100, 100, 100, 100), TECH);
+    expect(s).toBeCloseTo(10 ** 1.64, 10); // 43.65
     expect(s).toBeGreaterThan(0);
   });
 });
 
 describe('computeContribution', () => {
-  it('decomposes S_arith = 70 into 20/9/4/30/2/5 with shares over 70', () => {
-    const c = computeContribution(scores(80, 60, 40, 100, 20, 50), HEALTH);
-    expect([c.D1, c.D2, c.D3, c.D4, c.D5, c.D6].map((x) => x.contribution)).toEqual([20, 9, 4, 30, 2, 5]);
-    expect(c.D4.contributionShare).toBeCloseTo(30 / 70, 12);
-    expect(c.D5.contributionShare).toBeCloseTo(2 / 70, 12);
+  it('decomposes S_arith = 70 into 18.4/7.8/3.6/27/1.8/4.5/6.9 with shares over 70', () => {
+    const c = computeContribution(scores(80, 60, 40, 100, 20, 50, 69), HEALTH);
+    expect([c.D1, c.D2, c.D3, c.D4, c.D5, c.D6, c.D7].map((x) => x.contribution)).toEqual([18.4, 7.8, 3.6, 27, 1.8, 4.5, 6.9]);
+    expect(c.D4.contributionShare).toBeCloseTo(27 / 70, 12);
+    expect(c.D5.contributionShare).toBeCloseTo(1.8 / 70, 12);
   });
   it('reports a share of 0, not NaN, when S_arith is 0', () => {
-    const c = computeContribution(scores(0, 0, 0, 0, 0, 0), HEALTH);
+    const c = computeContribution(scores(0, 0, 0, 0, 0, 0, 0), HEALTH);
     expect(c.D1.contributionShare).toBe(0);
   });
 });
 
 describe('computeDispersion', () => {
-  it('the doc\'s example [95,95,90,30,35,75]: mean 70, variance 4500/6, sigma sqrt(750) = 27.4, range 65', () => {
-    expect(computeDispersion(scores(95, 95, 90, 30, 35, 75))).toEqual({ sigma: 27.4, range: 65, unbalanced: true });
+  it('the doc\'s example [95,95,90,30,35,75] plus D7 at the mean (70): squares sum 4500, variance 4500/7, sigma 25.4, range 65', () => {
+    expect(computeDispersion(scores(95, 95, 90, 30, 35, 75, 70))).toEqual({ sigma: 25.4, range: 65, unbalanced: true });
   });
   it('flat profile is balanced', () => {
-    expect(computeDispersion(scores(70, 70, 70, 70, 70, 70))).toEqual({ sigma: 0, range: 0, unbalanced: false });
+    expect(computeDispersion(scores(70, 70, 70, 70, 70, 70, 70))).toEqual({ sigma: 0, range: 0, unbalanced: false });
   });
-  it('sigma exactly 20 is not unbalanced (the rule is sigma > 20)', () => {
-    expect(computeDispersion(scores(100, 100, 100, 60, 60, 60))).toEqual({ sigma: 20, range: 40, unbalanced: false });
+  it('sigma exactly 20 is not unbalanced (the rule is sigma > 20): mean 60, deviations +-30, +-20, +-10, 0', () => {
+    expect(computeDispersion(scores(90, 30, 80, 40, 70, 50, 60))).toEqual({ sigma: 20, range: 60, unbalanced: false });
   });
 });
 
 describe('computeBottleneck (largest weighted shortfall)', () => {
-  it('healthcare, D4 and D6 both at 40: D4 = 30x60/100 = 18 beats D6 = 10x60/100 = 6', () => {
-    expect(computeBottleneck(scores(100, 100, 100, 40, 100, 40), HEALTH)).toEqual({ dimensionId: 'D4', weightedShortfall: 18 });
+  it('healthcare, D4 and D6 both at 40: D4 = 27x60/100 = 16.2 beats D6 = 9x60/100 = 5.4', () => {
+    expect(computeBottleneck(scores(100, 100, 100, 40, 100, 40, 100), HEALTH)).toEqual({ dimensionId: 'D4', weightedShortfall: 16.2 });
   });
-  it('breaks an exact tie by descending weight: financial D1 = 10 (20x90) vs D4 = 40 (30x60), both 18 -> D4', () => {
-    expect(computeBottleneck(scores(10, 100, 100, 40, 100, 100), FIN)).toEqual({ dimensionId: 'D4', weightedShortfall: 18 });
+  it('breaks an exact tie by descending weight: financial D1 = 16 (18x84) vs D4 = 46 (28x54), both 15.12 -> D4', () => {
+    expect(computeBottleneck(scores(16, 100, 100, 46, 100, 100, 100), FIN)).toEqual({ dimensionId: 'D4', weightedShortfall: 15.1 });
   });
 });
 
 describe('computeSensitivity', () => {
-  it('tech, D2 = 25: raising D2 to 75 gives 75^0.25 x 100^0.75 - sqrt(5000) = 22.35; others are already >= 75', () => {
-    const s = computeSensitivity(scores(100, 25, 100, 100, 100, 100), TECH);
+  it('tech, D2 = 25: raising D2 to 75 gives (75^0.23 - 25^0.23) x 100^0.77 = 20.76; others are already >= 75', () => {
+    const s = computeSensitivity(scores(100, 25, 100, 100, 100, 100, 100), TECH);
     expect(s[0]?.dimensionId).toBe('D2');
-    expect(s[0]?.delta).toBeCloseTo(75 ** 0.25 * 100 ** 0.75 - Math.sqrt(5000), 10);
-    // Zero-delta dimensions ranked by descending weight (20, 15, 15, 15, 10), then D-order.
-    expect(s.map((x) => x.dimensionId)).toEqual(['D2', 'D1', 'D3', 'D5', 'D6', 'D4']);
+    expect(s[0]?.delta).toBeCloseTo(75 ** 0.23 * 100 ** 0.77 - 25 ** 0.23 * 100 ** 0.77, 10);
+    // Zero-delta dimensions ranked by descending weight (18, 14, 14, 14, 9, 8), then D-order.
+    expect(s.map((x) => x.dimensionId)).toEqual(['D2', 'D1', 'D3', 'D5', 'D6', 'D4', 'D7']);
     expect(s.slice(1).every((x) => x.delta === 0)).toBe(true);
   });
   it('never lowers a dimension: d = 90 has delta exactly 0, never negative', () => {
-    const s = computeSensitivity(scores(90, 90, 90, 90, 90, 90), TECH);
+    const s = computeSensitivity(scores(90, 90, 90, 90, 90, 90, 90), TECH);
     expect(s.every((x) => x.delta === 0)).toBe(true);
   });
   it('can disagree with the bottleneck, by design (spec ruling 1)', () => {
-    // Financial, D1 = 10, D4 = 40: identical weighted shortfall (18 each), but under the
+    // Financial, D1 = 16, D4 = 46: identical weighted shortfall (15.12 each), but under the
     // geometric headline the weak, lightly weighted D1 is the far better move.
-    const d = scores(10, 100, 100, 40, 100, 100);
-    const base = 10 ** 0.2 * 40 ** 0.3 * 100 ** 0.5;
+    const d = scores(16, 100, 100, 46, 100, 100, 100);
+    const base = 16 ** 0.18 * 46 ** 0.28 * 100 ** 0.54;
     const s = computeSensitivity(d, FIN);
     expect(s[0]?.dimensionId).toBe('D1');
-    expect(s[0]?.delta).toBeCloseTo(75 ** 0.2 * 40 ** 0.3 * 100 ** 0.5 - base, 10);  // ~23.8
+    expect(s[0]?.delta).toBeCloseTo(75 ** 0.18 * 46 ** 0.28 * 100 ** 0.54 - base, 10);  // ~16.4
     expect(s[1]?.dimensionId).toBe('D4');
-    expect(s[1]?.delta).toBeCloseTo(10 ** 0.2 * 75 ** 0.3 * 100 ** 0.5 - base, 10);  // ~9.9
+    expect(s[1]?.delta).toBeCloseTo(16 ** 0.18 * 75 ** 0.28 * 100 ** 0.54 - base, 10);  // ~7.5
     expect(computeBottleneck(d, FIN).dimensionId).toBe('D4');
   });
 });
 
 describe('computeCrossProfile', () => {
   it('D4 = 20, rest 100, at the anchor: score = 100 x 0.2^(w_D4 / 100) per industry', () => {
-    const cp = computeCrossProfile(scores(100, 100, 100, 20, 100, 100), '50-250');
-    const expected = { 'tech-saas': 10, healthcare: 30, financial: 30, 'retail-ecommerce': 15, 'manufacturing-logistics': 10 };
+    const cp = computeCrossProfile(scores(100, 100, 100, 20, 100, 100, 100), '50-250');
+    const expected = { 'tech-saas': 9, healthcare: 27, financial: 28, 'retail-ecommerce': 13, 'manufacturing-logistics': 9 };
     expect(cp.map((c) => c.industry)).toEqual(Object.keys(expected));
     for (const c of cp) expect(c.score).toBeCloseTo(100 * 0.2 ** (expected[c.industry] / 100), 10);
   });
-  it('holds the size band fixed: tech at 1000-2000 uses D4 = 10 + 4 = 14', () => {
-    const cp = computeCrossProfile(scores(100, 100, 100, 20, 100, 100), '1000-2000');
-    expect(cp.find((c) => c.industry === 'tech-saas')?.score).toBeCloseTo(100 * 0.2 ** 0.14, 10);
+  it('holds the size band fixed: tech at 1000-2000 uses D4 = 9 + 4 = 13', () => {
+    const cp = computeCrossProfile(scores(100, 100, 100, 20, 100, 100, 100), '1000-2000');
+    expect(cp.find((c) => c.industry === 'tech-saas')?.score).toBeCloseTo(100 * 0.2 ** 0.13, 10);
   });
 });
 
@@ -182,7 +182,7 @@ describe('evaluateGates', () => {
 });
 
 describe('runConsistencyChecks', () => {
-  const d = scores(80, 50, 50, 80, 50, 50);
+  const d = scores(80, 50, 50, 80, 50, 50, 50);
   const DONE = { impactAssessment: 'completed' } as const;
   it('C1 (mature data, undocumented process), C3 (budget, no sponsor), C5 (search without APIs)', () => {
     const a = maxAnswersExcept({ '3.1': 1, '6.1': 0, '6.2': 3, '2.1': 0, '2.4': 3 });
@@ -194,9 +194,11 @@ describe('runConsistencyChecks', () => {
   });
   it('C4 fires on every dimension >= 80 OR band Mature (spec ruling 3)', () => {
     const a = maxAnswersExcept({});
-    expect(runConsistencyChecks(a, scores(80, 80, 80, 80, 80, 80), 4, DONE).map((f) => f.id)).toEqual(['C4']);
-    expect(runConsistencyChecks(a, scores(100, 100, 100, 100, 100, 75), 5, DONE).map((f) => f.id)).toEqual(['C4']);
-    expect(runConsistencyChecks(a, scores(100, 100, 100, 100, 100, 75), 4, DONE)).toEqual([]);
+    expect(runConsistencyChecks(a, scores(80, 80, 80, 80, 80, 80, 80), 4, DONE).map((f) => f.id)).toEqual(['C4']);
+    expect(runConsistencyChecks(a, scores(100, 100, 100, 100, 100, 75, 100), 5, DONE).map((f) => f.id)).toEqual(['C4']);
+    expect(runConsistencyChecks(a, scores(100, 100, 100, 100, 100, 75, 100), 4, DONE)).toEqual([]);
+    // v1.4: D7 counts too — every dimension but D7 at 80 does not fire it.
+    expect(runConsistencyChecks(a, scores(80, 80, 80, 80, 80, 80, 75), 4, DONE)).toEqual([]);
   });
   it('C6 (issue 9): governance >= 75 on sensitive data with no completed impact assessment', () => {
     const a = maxAnswersExcept({ '4.2': 3 });
@@ -205,7 +207,7 @@ describe('runConsistencyChecks', () => {
     expect(ids('in-progress')).toEqual(['C6']);
     expect(ids('completed')).toEqual([]);
     expect(ids('no-personal-data')).toEqual([]);
-    expect(ids('no', scores(80, 50, 50, 70, 50, 50))).toEqual([]); // D4 below 75
+    expect(ids('no', scores(80, 50, 50, 70, 50, 50, 50))).toEqual([]); // D4 below 75
   });
 });
 

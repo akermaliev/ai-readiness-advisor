@@ -12,7 +12,7 @@ const persona = (id: string): ReadinessInput => {
 };
 
 describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
-  it('for every persona and every dimension below adequate: reaches the target, only through that dimension, with engine numbers', () => {
+  it('for every persona and every dimension below adequate: reaches Level 4, only through that dimension, with engine numbers', () => {
     for (const p of calibrationPersonas) {
       const start = computeReadiness(p.input);
       for (const d of start.dimensions.filter((x) => x.normalized < SENSITIVITY_TARGET)) {
@@ -28,9 +28,10 @@ describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
           prev = s.dimensionAfter;
         }
         expect(prev).toBeGreaterThanOrEqual(SENSITIVITY_TARGET);
-        // Stops as close to the target as whole options allow: without the last step it is still below.
-        const beforeLast = path.steps.length > 1 ? path.steps[path.steps.length - 2]?.dimensionAfter ?? 0 : d.normalized;
-        expect(beforeLast).toBeLessThan(SENSITIVITY_TARGET);
+        expect(path.levelAfter, `${p.id} ${d.id}`).toBe(4);
+        // Stops as soon as Level 4 is reached: without the last step the dimension is still below it.
+        const beforeLast = path.steps.length > 1 ? path.steps[path.steps.length - 2]?.levelAfter ?? 0 : path.levelBefore;
+        expect(beforeLast).toBeLessThan(4);
       }
     }
   });
@@ -39,7 +40,11 @@ describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
     const input = persona('median');
     const out = computeReadiness(input);
     const path = improvementPath(input, 'D1');
-    expect(path.steps.map((s) => s.questionId)).toEqual(['1.2', '1.3', '1.1']);
+    // v1.4: Q1.4 (1, below the Level 4 minimum of 2) is raised first, to its first option >= 2;
+    // then the largest step (Q1.2, +3) and the smallest that reaches 75 (Q1.1, +1).
+    expect(path.steps.map((s) => s.questionId)).toEqual(['1.4', '1.2', '1.1']);
+    expect(path.steps[0]?.toLabel).toBe('Periodic manual review');
+    expect([path.levelBefore, path.levelAfter]).toEqual([2, 4]);
     const last = path.steps[path.steps.length - 1];
     expect(last?.dimensionAfter).toBe(SENSITIVITY_TARGET);
     const delta = out.sensitivity.find((s) => s.dimensionId === 'D1')?.delta ?? NaN;
@@ -60,5 +65,6 @@ describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
     const path = improvementPath(persona('strong'), 'D3');
     expect(path.steps).toEqual([]);
     expect(path.reachesTarget).toBe(true);
+    expect(path.levelAfter).toBe(path.levelBefore);
   });
 });

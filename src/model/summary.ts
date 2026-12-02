@@ -10,7 +10,7 @@ import { FLAT_SENSITIVITY_MAX_DELTA, IMBALANCE_NOTE_THRESHOLD, SENSITIVITY_TARGE
 import type { DimensionId, DimensionScore, ScoringOutput } from '../data/types';
 import { dimensionLabel } from '../report/lookups';
 
-const DIMENSION_ORDER: readonly DimensionId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'];
+const DIMENSION_ORDER: readonly DimensionId[] = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
 
 /**
  * The dimension to fix first: the first entry in the sensitivity ranking with Δ > 0, i.e. the

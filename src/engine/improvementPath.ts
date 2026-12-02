@@ -2,11 +2,15 @@
  * v1.3 — the prerequisite as a checklist, computed from the company's own answers.
  *
  * The roadmap's first step ("close this gap") names a dimension. This module turns it into
- * concrete answer changes: starting from the current answers, repeatedly take one-option
- * steps up among that dimension's questions until it reaches adequate (SENSITIVITY_TARGET):
- * the largest step while the target is out of reach in one move, then the smallest step that
- * reaches it, so the path stops as close to the target as whole options allow (ties in
- * question order). A question raised more than once is shown as one change.
+ * concrete answer changes that bring that dimension to maturity Level 4 (v1.4):
+ *   1. Every question in the dimension below the Level 4 minimum (2) is raised to its first
+ *      option at or above 2, in question order, so no question caps the level.
+ *   2. Then, until the dimension reaches adequate (SENSITIVITY_TARGET, 75 = 15/20, the
+ *      Level 4 points threshold), repeatedly take one-option steps up among its questions:
+ *      the largest step while the target is out of reach in one move, then the smallest step
+ *      that reaches it, so the path stops as close to the target as whole options allow
+ *      (ties in question order).
+ * A question raised more than once is shown as one change.
  * After each step the whole assessment is
  * recomputed with computeReadiness, so every number shown is a real engine output, and the
  * gates that stop firing are listed.
@@ -17,6 +21,7 @@
 import { SENSITIVITY_TARGET } from '../data/bands';
 import { MAX_DIMENSION_RAW, questionsByDimension } from '../data/questionBank';
 import type { DimensionId, GateId, OptionPoints, QuestionId, ReadinessInput, RubricAnswers, ScoringOutput } from '../data/types';
+import { dimensionMaturity, IMPROVEMENT_TARGET_LEVEL, questionMinimum, type MaturityLevel } from './maturity';
 import { computeReadiness } from './readiness';
 
 export interface ImprovementStep {
@@ -30,6 +35,8 @@ export interface ImprovementStep {
   readonly headlineAfter: number;
   /** Gates that fired before this step and no longer fire after it. */
   readonly gatesCleared: readonly GateId[];
+  /** v1.4: the dimension's maturity level (after the minimum check) once this step and every earlier one is taken. */
+  readonly levelAfter: MaturityLevel;
 }
 
 export interface ImprovementPath {
@@ -37,8 +44,14 @@ export interface ImprovementPath {
   readonly dimensionBefore: number;
   readonly headlineBefore: number;
   readonly target: number;
+  /** v1.4: the maturity level shown before any step. */
+  readonly levelBefore: MaturityLevel;
+  /** v1.4: the maturity level the path aims for (4). */
+  readonly targetLevel: MaturityLevel;
+  /** v1.4: the maturity level shown once every step is taken. */
+  readonly levelAfter: MaturityLevel;
   readonly steps: readonly ImprovementStep[];
-  /** False only if every question is at its top option and the target is still out of reach. */
+  /** True when the path ends at or above both the target score and the target level. */
   readonly reachesTarget: boolean;
 }
 
@@ -51,10 +64,20 @@ export function improvementPath(input: ReadinessInput, dimensionId: DimensionId,
   const dimensionOf = (a: RubricAnswers): number =>
     questionsByDimension[dimensionId].reduce((sum, q) => sum + a[q.id], 0) * rawPerPoint;
 
-  // 1. Choose the moves: largest one-option step while the target is out of reach in one move,
-  //    then the smallest step that reaches it.
+  // 1a. v1.4: raise every question below the Level 4 minimum to its first option at or above it.
+  const minimum = questionMinimum(IMPROVEMENT_TARGET_LEVEL);
   let answers: RubricAnswers = input.rubricAnswers;
   const order: QuestionId[] = [];
+  for (const q of questionsByDimension[dimensionId]) {
+    if (answers[q.id] >= minimum) continue;
+    const next = q.options.find((o) => o.points >= minimum);
+    if (next === undefined) continue;
+    answers = { ...answers, [q.id]: next.points };
+    order.push(q.id);
+  }
+
+  // 1b. Then the largest one-option step while the target is out of reach in one move,
+  //     then the smallest step that reaches it.
   while (dimensionOf(answers) < target) {
     const moves = questionsByDimension[dimensionId].flatMap((q) => {
       const next = q.options.find((o) => o.points > answers[q.id]);
@@ -75,6 +98,8 @@ export function improvementPath(input: ReadinessInput, dimensionId: DimensionId,
   const sequence = order.filter((id, i) => order.lastIndexOf(id) === i);
   let current = start;
   let applied: RubricAnswers = input.rubricAnswers;
+  let levelAfter = dimensionMaturity(applied, dimensionId).level;
+  const levelBefore = levelAfter;
   const steps: ImprovementStep[] = sequence.map((id) => {
     const q = questionsByDimension[dimensionId].find((x) => x.id === id);
     const from = q?.options.find((o) => o.points === applied[id]);
@@ -82,17 +107,20 @@ export function improvementPath(input: ReadinessInput, dimensionId: DimensionId,
     applied = { ...applied, [id]: answers[id] };
     const after = computeReadiness({ ...input, rubricAnswers: applied });
     const still = firing(after);
+    levelAfter = dimensionMaturity(applied, dimensionId).level;
     const step: ImprovementStep = {
       questionId: id, question: q?.prompt ?? '', fromLabel: from?.label ?? '', toLabel: to?.label ?? '',
       dimensionAfter: normalizedOf(after, dimensionId), headlineAfter: after.scoreGeometric,
       gatesCleared: [...firing(current)].filter((g) => !still.has(g)),
+      levelAfter,
     };
     current = after;
     return step;
   });
 
   return {
-    dimensionId, dimensionBefore: normalizedOf(start, dimensionId), headlineBefore: start.scoreGeometric, target, steps,
-    reachesTarget: normalizedOf(current, dimensionId) >= target,
+    dimensionId, dimensionBefore: normalizedOf(start, dimensionId), headlineBefore: start.scoreGeometric, target,
+    levelBefore, targetLevel: IMPROVEMENT_TARGET_LEVEL, levelAfter, steps,
+    reachesTarget: normalizedOf(current, dimensionId) >= target && levelAfter >= IMPROVEMENT_TARGET_LEVEL,
   };
 }

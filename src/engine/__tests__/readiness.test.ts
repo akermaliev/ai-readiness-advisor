@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadinessInput, ScoringOutput } from '../../data/types';
 import { computeReadiness } from '../readiness';
+import { mapDimensions } from '../dimensions';
 import { ALL_ZEROS, answers, maxAnswersExcept } from './helpers';
 
 describe('computeReadiness — full hand-computed output', () => {
   /*
-   * The C4 counterexample from the spec review: healthcare, 50-250, every answer at its top
-   * option except Q6.4 = 0, so D6 raw = 15 (75) and every other dimension is 100.
-   *   S_geom  = 100 x 0.75^0.10 = 97.16 -> 97        (band 5, Mature)
-   *   S_arith = (25+15+10+30+10)x100 + 10x75 = 9750 / 100 = 97.5 -> 98
+   * The C4 counterexample from the spec review: healthcare (v1.4 weights 23 13 9 27 9 9 10),
+   * 50-250, every answer at its top option except Q6.4 = 0, so D6 raw = 15 (75) and every
+   * other dimension is 100.
+   *   S_geom  = 100 x 0.75^0.09 = 97.44 -> 97        (band 5, Mature)
+   *   S_arith = (23+13+9+27+9+10)x100 + 9x75 = 9775 / 100 = 97.75 -> 98
    *   gap     = 98 - 97 = 1 -> balanced
-   *   sigma   = sqrt(((5 x (100 - 95.833)^2) + (75 - 95.833)^2) / 6) = 9.32 -> 9.3, range 25
-   *   shortfall: only D6 is short: 10 x 25 / 100 = 2.5
-   *   sensitivity: nothing below 75 -> all 0, ordered by weight 30,25,15,10,10,10
-   *   cross-profile: 100 x 0.75^(w_D6/100): tech (w 15) 95.78 -> 96, others (w 10) -> 97
+   *   sigma   = deviations 25/7 (x6) and -150/7: sqrt((26250/49) / 7) = 8.75 -> 8.7, range 25
+   *   shortfall: only D6 is short: 9 x 25 / 100 = 2.25 -> 2.3
+   *   contribution D6 = 6.75 -> 6.8; shares over 97.75
+   *   sensitivity: nothing below 75 -> all 0, ordered by weight 27,23,13,10,9,9,9 then D-order
+   *   cross-profile: 100 x 0.75^(w_D6/100): tech (w 14) 96.05 -> 96, others (w 9) -> 97
    *   C4 fires on band Mature even though D6 < 80 (spec ruling 3)
    */
   const input: ReadinessInput = {
@@ -25,24 +28,26 @@ describe('computeReadiness — full hand-computed output', () => {
   const expected: ScoringOutput = {
     industry: 'healthcare',
     sizeBand: '50-250',
-    profileWeights: { D1: 25, D2: 15, D3: 10, D4: 30, D5: 10, D6: 10 },
+    profileWeights: { D1: 23, D2: 13, D3: 9, D4: 27, D5: 9, D6: 9, D7: 10 },
     dimensions: [
-      { id: 'D1', raw: 20, normalized: 100, weight: 25, contribution: 25, contributionShare: 0.256 },
-      { id: 'D2', raw: 20, normalized: 100, weight: 15, contribution: 15, contributionShare: 0.154 },
-      { id: 'D3', raw: 20, normalized: 100, weight: 10, contribution: 10, contributionShare: 0.103 },
-      { id: 'D4', raw: 20, normalized: 100, weight: 30, contribution: 30, contributionShare: 0.308 },
-      { id: 'D5', raw: 20, normalized: 100, weight: 10, contribution: 10, contributionShare: 0.103 },
-      { id: 'D6', raw: 15, normalized: 75, weight: 10, contribution: 7.5, contributionShare: 0.077 },
+      { id: 'D1', raw: 20, normalized: 100, weight: 23, contribution: 23, contributionShare: 0.235 },
+      { id: 'D2', raw: 20, normalized: 100, weight: 13, contribution: 13, contributionShare: 0.133 },
+      { id: 'D3', raw: 20, normalized: 100, weight: 9, contribution: 9, contributionShare: 0.092 },
+      { id: 'D4', raw: 20, normalized: 100, weight: 27, contribution: 27, contributionShare: 0.276 },
+      { id: 'D5', raw: 20, normalized: 100, weight: 9, contribution: 9, contributionShare: 0.092 },
+      { id: 'D6', raw: 15, normalized: 75, weight: 9, contribution: 6.8, contributionShare: 0.069 },
+      { id: 'D7', raw: 20, normalized: 100, weight: 10, contribution: 10, contributionShare: 0.102 },
     ],
     scoreGeometric: 97,
     scoreArithmetic: 98,
     compensationGap: 1,
     compensationBand: 'balanced',
-    dispersion: { sigma: 9.3, range: 25, unbalanced: false },
-    bottleneck: { dimensionId: 'D6', weightedShortfall: 2.5 },
+    dispersion: { sigma: 8.7, range: 25, unbalanced: false },
+    bottleneck: { dimensionId: 'D6', weightedShortfall: 2.3 },
     sensitivity: [
       { dimensionId: 'D4', delta: 0 }, { dimensionId: 'D1', delta: 0 }, { dimensionId: 'D2', delta: 0 },
-      { dimensionId: 'D3', delta: 0 }, { dimensionId: 'D5', delta: 0 }, { dimensionId: 'D6', delta: 0 },
+      { dimensionId: 'D7', delta: 0 }, { dimensionId: 'D3', delta: 0 }, { dimensionId: 'D5', delta: 0 },
+      { dimensionId: 'D6', delta: 0 },
     ],
     crossProfile: [
       { industry: 'tech-saas', score: 96 },
@@ -91,7 +96,7 @@ describe('computeReadiness — full hand-computed output', () => {
 
 describe('computeReadiness — edges', () => {
   const zero: ReadinessInput = {
-    rubricAnswers: answers({ D1: ALL_ZEROS, D2: ALL_ZEROS, D3: ALL_ZEROS, D4: ALL_ZEROS, D5: ALL_ZEROS, D6: ALL_ZEROS }),
+    rubricAnswers: answers(mapDimensions(() => ALL_ZEROS)),
     industry: 'tech-saas',
     sizeBand: '50-250',
     impactAssessment: 'no',
@@ -127,14 +132,14 @@ describe('computeReadiness — edges', () => {
     expect(new Set((['no-personal-data', 'no', 'in-progress', 'completed'] as const).map(scored)).size).toBe(1);
   });
 
-  it('all-zero company: the largest shortfall is the heaviest dimension (tech D2, 25 x 100 / 100)', () => {
-    expect(computeReadiness(zero).bottleneck).toEqual({ dimensionId: 'D2', weightedShortfall: 25 });
+  it('all-zero company: the largest shortfall is the heaviest dimension (tech D2, 23 x 100 / 100)', () => {
+    expect(computeReadiness(zero).bottleneck).toEqual({ dimensionId: 'D2', weightedShortfall: 23 });
   });
 
   it('sensitivity deltas add up on screen: headline + delta = the counterfactual headline', () => {
     const out = computeReadiness({ ...zero, rubricAnswers: maxAnswersExcept({ '2.1': 0, '2.2': 0, '2.3': 1, '2.4': 0 }) });
-    // D2 raw 1 -> 5; tech weights. Counterfactual raises D2 to 75: 75^0.25 x 100^0.75 = 93.06 -> 93.
-    expect(out.sensitivity[0]).toEqual({ dimensionId: 'D2', delta: 93 - out.scoreGeometric });
+    // D2 raw 1 -> 5; tech weights. Counterfactual raises D2 to 75: 75^0.23 x 100^0.77 = 93.60 -> 94.
+    expect(out.sensitivity[0]).toEqual({ dimensionId: 'D2', delta: 94 - out.scoreGeometric });
   });
 
   it('rejects a value that is not one of the question\'s options (Q1.2 has no 3)', () => {
@@ -143,7 +148,7 @@ describe('computeReadiness — edges', () => {
   });
 
   it('rejects unknown question ids', () => {
-    const extra = { ...zero.rubricAnswers, '7.1': 0 } as unknown as ReadinessInput['rubricAnswers'];
-    expect(() => computeReadiness({ ...zero, rubricAnswers: extra })).toThrow(/Unknown question id: 7\.1/);
+    const extra = { ...zero.rubricAnswers, '8.1': 0 } as unknown as ReadinessInput['rubricAnswers'];
+    expect(() => computeReadiness({ ...zero, rubricAnswers: extra })).toThrow(/Unknown question id: 8\.1/);
   });
 });

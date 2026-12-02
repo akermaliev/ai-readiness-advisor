@@ -9,3 +9,9 @@ export { evaluateGates, blockedCategories, type GovernanceFacts } from './gateEv
 export { runConsistencyChecks } from './consistency';
 export { assignBand, assignCompensationBand } from './banding';
 export { improvementPath, type ImprovementPath, type ImprovementStep } from './improvementPath';
+export {
+  assessMaturity, dimensionMaturity, dimensionAssessment, isTopAnswer, levelByPoints, maturityLabel, maturityPattern, meetsQuestionMinimum,
+  patternDescription, patternLabel, questionMinimum, IMPROVEMENT_TARGET_LEVEL, MATURITY_BASIS, MATURITY_LEVELS,
+  type AnswerNote, type CappingQuestion, type DimensionAssessment, type DimensionMaturity, type MaturityAssessment,
+  type MaturityLevel, type MaturityLevelDefinition, type MaturityPattern, type MaturityPatternKind,
+} from './maturity';

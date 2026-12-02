@@ -10,18 +10,19 @@ import { SENSITIVITY_TARGET } from '../data/bands';
 import { questionsByDimension } from '../data/questionBank';
 import type { ModelResponse, ProblemStatement, QuestionId, ReadinessInput, ScoringOutput } from '../data/types';
 import { blockedCategories } from '../engine/gateEvaluation';
+import { isTopAnswer } from '../engine/maturity';
 import { dimensionLabel } from '../report/lookups';
 import { fallbackUseCases } from './fallbackUseCases';
 import { applyGateVerification, type VerifiedRecommendations } from './gateVerification';
 import { isNudgeActive, useCaseRange } from './prompt';
 import { deterministicSummary, fixFirstDimension, isFlatSensitivity, summaryText } from './summary';
 
-/** The fix-first dimension's questions answered below their top option: what a deferral waits on. */
+/** The fix-first dimension's questions below a top answer (`isTopAnswer`): what a deferral waits on. */
 function belowTopIn(input: ReadinessInput | null, output: ScoringOutput): QuestionId[] {
   const fixFirst = fixFirstDimension(output);
   if (input === null || fixFirst === null) return [];
   return questionsByDimension[fixFirst]
-    .filter((q) => input.rubricAnswers[q.id] < Math.max(...q.options.map((o) => o.points)))
+    .filter((q) => !isTopAnswer(q.id, input.rubricAnswers[q.id]))
     .map((q) => q.id);
 }
 
