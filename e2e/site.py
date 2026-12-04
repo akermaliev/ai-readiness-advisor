@@ -219,7 +219,7 @@ with sync_playwright() as p:
         fs.nth(i).get_by_label(label, exact=True).check()
     for _ in range(7): page.get_by_role('button', name='Continue').click()
     page.get_by_role('button', name='See my assessment').click()
-    cap = 'Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)'
+    cap = 'Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)'
     check('capped: cap line on the page', page.get_by_test_id('dimension-card-D1').get_by_test_id('dimension-cap').inner_text() == cap)
     report_text = '\n'.join(s.inner_text() for s in page.locator('[data-testid=report] > section:not([data-testid=recommendations]):not([data-testid=save-report])').all())
     with page.expect_download() as dl:

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SENSITIVITY_TARGET } from '../../data/bands';
 import { calibrationPersonas } from '../../data/calibrationPersonas';
+import { questionBank } from '../../data/questionBank';
 import type { ModelResponse, ModelUseCase, ProblemStatement, ReadinessInput } from '../../data/types';
 import { computeReadiness } from '../../engine';
 import { hasUnprintable, pdfText } from '../../pdf/pdfText';
@@ -201,6 +202,9 @@ describe('v1.4 — fix-first candidates in the prompt, without maturity levels',
       const out = computeReadiness(input);
       const p = buildRecommendationPrompt(out, NO_NUDGE, input);
       expect(`${p.system}\n${p.user}`).not.toMatch(/\bLevel \d|maturity level/i);
+      // v1.4: the question topic labels are for the report only, never the model input.
+      for (const q of questionBank) expect(`${p.system}\n${p.user}`).not.toContain(`Q${q.id} ${q.topic}`);
+      expect(`${p.system}\n${p.user}`).not.toMatch(/Data quality checks|Delivery track record|Last rollout|Decision audit trail/);
       const wrong = parseModelReply(JSON.stringify(reply('Optional: D9 Nothing.')), p);
       if (!wrong.ok) expect(wrong.errors.join('\n')).not.toMatch(/\bLevel \d/);
     }

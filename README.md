@@ -142,8 +142,10 @@ The consequence, plainly: one weak answer caps a dimension however strong the ot
   Level 3's minimum of 1.
 
 The report says which answer capped it, for example "Level 2 — capped from Level 4 because Q1.4
-scored 0 (needs 2)". Each dimension's card also lists its strengths (answers at the top option)
-and gaps (its lowest answers), citing question ids. All of this text is written by code.
+Data quality checks scored 0 (needs 2)". Each dimension's card also lists its strengths (answers
+at the top option) and gaps (its lowest answers), each cited by question id and a short topic
+label, for example `Q4.3 Model oversight: "None"`. The labels are for readers only and are not
+sent to the model. All of this text is written by code.
 
 **No overall maturity level.** Averaging seven levels into one would hide the unevenness the
 profile exists to show. Instead the report names the profile's pattern, checked in this order,

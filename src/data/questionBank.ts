@@ -70,6 +70,7 @@ export const questionBank = [
   {
     id: '1.1',
     dimension: 'D1',
+    topic: 'Data location',
     prompt: 'Where does the data for the target process primarily live?',
     options: [
       { label: 'Paper/email only', points: 0 },
@@ -82,6 +83,7 @@ export const questionBank = [
   {
     id: '1.2',
     dimension: 'D1',
+    topic: 'Source of truth',
     prompt:
       'Is there a single agreed source of truth for your core business entities (customers, orders, patients, assets)?',
     options: [
@@ -93,6 +95,7 @@ export const questionBank = [
   {
     id: '1.3',
     dimension: 'D1',
+    topic: 'Self-serve reporting',
     prompt:
       'Can a non-technical employee pull a report on this process without asking IT or an analyst?',
     options: [
@@ -105,6 +108,7 @@ export const questionBank = [
   {
     id: '1.4',
     dimension: 'D1',
+    topic: 'Data quality checks',
     prompt: 'Is data quality actively monitored (duplicates, missing fields, staleness)?',
     options: [
       { label: 'Never checked', points: 0 },
@@ -118,6 +122,7 @@ export const questionBank = [
   {
     id: '2.1',
     dimension: 'D2',
+    topic: 'API access',
     prompt: 'Do your core business systems expose data through APIs?',
     options: [
       { label: 'No / unknown', points: 0 },
@@ -129,6 +134,7 @@ export const questionBank = [
   {
     id: '2.2',
     dimension: 'D2',
+    topic: 'System age',
     prompt: 'How old are the systems this process depends on?',
     options: [
       { label: 'Legacy, vendor no longer supports', points: 0 },
@@ -140,6 +146,7 @@ export const questionBank = [
   {
     id: '2.3',
     dimension: 'D2',
+    topic: 'Access permissions',
     prompt:
       'Are access permissions consistent across the systems that would be connected?',
     options: [
@@ -154,6 +161,7 @@ export const questionBank = [
   {
     id: '2.4',
     dimension: 'D2',
+    topic: 'Unified search',
     prompt:
       'Can structured records and unstructured content (documents, tickets, notes) be searched together?',
     options: [
@@ -168,6 +176,7 @@ export const questionBank = [
   {
     id: '3.1',
     dimension: 'D3',
+    topic: 'Workflow documentation',
     prompt: 'Is the target workflow documented?',
     options: [
       { label: 'Not at all', points: 0 },
@@ -179,6 +188,7 @@ export const questionBank = [
   {
     id: '3.2',
     dimension: 'D3',
+    topic: 'Execution consistency',
     prompt: 'How consistently is it executed across people doing the same job?',
     options: [
       { label: 'Everyone does it differently', points: 0 },
@@ -190,6 +200,7 @@ export const questionBank = [
   {
     id: '3.3',
     dimension: 'D3',
+    topic: 'Process baseline',
     prompt:
       'Is there a measurable baseline for this process today (time, cost, error rate, volume)?',
     options: [
@@ -202,6 +213,7 @@ export const questionBank = [
   {
     id: '3.4',
     dimension: 'D3',
+    topic: 'Decision points',
     prompt:
       'Where does a human decision currently enter the workflow, and is that decision point defined?',
     options: [
@@ -215,6 +227,7 @@ export const questionBank = [
   {
     id: '4.1',
     dimension: 'D4',
+    topic: 'Data handling policy',
     prompt: 'Is there a written data handling / classification policy?',
     options: [
       { label: 'No', points: 0 },
@@ -226,6 +239,7 @@ export const questionBank = [
   {
     id: '4.2',
     dimension: 'D4',
+    topic: 'Sensitive data',
     prompt:
       'Does this process touch regulated or sensitive data (PII, PHI, payment, financial records)?',
     options: [
@@ -240,6 +254,7 @@ export const questionBank = [
   {
     id: '4.3',
     dimension: 'D4',
+    topic: 'Model oversight',
     prompt: 'Is there an existing model / algorithm review or validation function?',
     options: [
       { label: 'None', points: 0 },
@@ -251,6 +266,7 @@ export const questionBank = [
   {
     id: '4.4',
     dimension: 'D4',
+    topic: 'Decision audit trail',
     prompt:
       'Could you produce an audit trail explaining how an automated decision was reached?',
     options: [
@@ -265,6 +281,7 @@ export const questionBank = [
   {
     id: '5.1',
     dimension: 'D5',
+    topic: 'Post-launch ownership',
     prompt: 'Who would maintain an AI-assisted workflow after launch?',
     options: [
       { label: 'Nobody identified', points: 0 },
@@ -276,6 +293,7 @@ export const questionBank = [
   {
     id: '5.2',
     dimension: 'D5',
+    topic: 'Technical capability',
     prompt: 'In-house technical capability for this kind of work?',
     options: [
       { label: 'None', points: 0 },
@@ -287,6 +305,7 @@ export const questionBank = [
   {
     id: '5.3',
     dimension: 'D5',
+    topic: 'Delivery track record',
     prompt: 'Have you shipped and sustained a comparable internal system before?',
     options: [
       { label: 'Never', points: 0 },
@@ -298,6 +317,7 @@ export const questionBank = [
   {
     id: '5.4',
     dimension: 'D5',
+    topic: 'Build or buy',
     prompt: 'Would you build in-house, partner, or buy?',
     options: [
       { label: 'Undecided / no plan yet', points: 0 },
@@ -318,6 +338,7 @@ export const questionBank = [
   {
     id: '6.1',
     dimension: 'D6',
+    topic: 'Executive sponsor',
     prompt: 'Is there a named executive sponsor for this initiative?',
     options: [
       { label: 'No', points: 0 },
@@ -328,6 +349,7 @@ export const questionBank = [
   {
     id: '6.2',
     dimension: 'D6',
+    topic: 'Budget',
     prompt: 'Is there allocated budget?',
     options: [
       { label: 'None', points: 0 },
@@ -339,6 +361,7 @@ export const questionBank = [
   {
     id: '6.3',
     dimension: 'D6',
+    topic: 'Success metric',
     prompt: 'Is there a defined success metric agreed in advance?',
     options: [
       { label: 'No', points: 0 },
@@ -350,6 +373,7 @@ export const questionBank = [
   {
     id: '6.4',
     dimension: 'D6',
+    topic: 'Freed-up time',
     prompt: 'What happens to the staff time this frees up?',
     options: [
       { label: 'Not considered', points: 0 },
@@ -362,6 +386,7 @@ export const questionBank = [
   {
     id: '7.1',
     dimension: 'D7',
+    topic: 'Role communication',
     prompt: 'Have the people whose work this process touches been told how AI will change their roles?',
     options: [
       { label: 'Not discussed', points: 0 },
@@ -374,6 +399,7 @@ export const questionBank = [
   {
     id: '7.2',
     dimension: 'D7',
+    topic: 'Shared experiments',
     prompt: 'Has any team run an AI experiment in the last 12 months and shared what it learned?',
     options: [
       { label: 'No AI use', points: 0 },
@@ -386,6 +412,7 @@ export const questionBank = [
   {
     id: '7.3',
     dimension: 'D7',
+    topic: 'Concern handling',
     prompt:
       'When concerns about AI come up (accuracy, jobs, privacy), is there somewhere to raise them and see them acted on?',
     options: [
@@ -399,6 +426,7 @@ export const questionBank = [
   {
     id: '7.4',
     dimension: 'D7',
+    topic: 'Last rollout',
     prompt: 'The last time a major new tool or process was introduced here, what happened?',
     options: [
       { label: 'Abandoned or worked around', points: 0 },

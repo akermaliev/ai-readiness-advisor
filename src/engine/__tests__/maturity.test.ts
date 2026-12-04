@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { calibrationPersonas } from '../../data/calibrationPersonas';
-import { questionsByDimension } from '../../data/questionBank';
+import { questionBank, questionsByDimension } from '../../data/questionBank';
 import type { DimensionId, OptionPoints, ReadinessInput, RubricAnswers } from '../../data/types';
 import { DIMENSION_IDS, mapDimensions } from '../dimensions';
 import { improvementPath } from '../improvementPath';
@@ -69,9 +69,9 @@ describe('the minimum check', () => {
     }
   });
 
-  it('the cap line reads as specified: "Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)"', () => {
+  it('the cap line reads as specified: "Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)"', () => {
     const a = withDimension('D1', [5, 5, 5, 0]);
-    expect(dimensionAssessment(a, dimensionMaturity(a, 'D1')).cap).toBe('Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)');
+    expect(dimensionAssessment(a, dimensionMaturity(a, 'D1')).cap).toBe('Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)');
   });
 
   it('lists every capping question with the minimum it needed', () => {
@@ -84,7 +84,7 @@ describe('the minimum check', () => {
     const c = withDimension('D7', [1, 1, 5, 5]); // 12 points, L3 by points and shown
     expect(dimensionMaturity(c, 'D7').level).toBe(3);
     const d = withDimension('D1', [4, 5, 5, 1]); // 15 points: Q1.4 = 1 fails L4 (2), passes L3 (1)
-    expect(dimensionAssessment(d, dimensionMaturity(d, 'D1')).cap).toBe('Level 3 — capped from Level 4 because Q1.4 scored 1 (needs 2)');
+    expect(dimensionAssessment(d, dimensionMaturity(d, 'D1')).cap).toBe('Level 3 — capped from Level 4 because Q1.4 Data quality checks scored 1 (needs 2)');
   });
 
   it('Q4.2 exception: "Yes, with documented controls" (3) meets the Level 5 minimum; no other question gets it', () => {
@@ -198,8 +198,8 @@ describe('assessment text', () => {
       dimensionId: 'D1',
       level: 'Level 3 — Established',
       cap: null,
-      strengths: [{ questionId: '1.1', points: 5, label: 'Integrated system with a defined schema', text: 'Q1.1: "Integrated system with a defined schema"' }],
-      gaps: [{ questionId: '1.4', points: 1, label: 'Checked when something breaks', text: 'Q1.4: "Checked when something breaks"' }],
+      strengths: [{ questionId: '1.1', points: 5, label: 'Integrated system with a defined schema', text: 'Q1.1 Data location: "Integrated system with a defined schema"' }],
+      gaps: [{ questionId: '1.4', points: 1, label: 'Checked when something breaks', text: 'Q1.4 Data quality checks: "Checked when something breaks"' }],
     });
   });
 
@@ -242,5 +242,16 @@ describe('assessment text', () => {
     expect(m.dimensions.map((d) => d.dimensionId)).toEqual([...DIMENSION_IDS]);
     expect(m.assessments.map((d) => d.dimensionId)).toEqual([...DIMENSION_IDS]);
     expect(m.patternLabel).toBe('Ready across the board');
+  });
+});
+
+describe('v1.4 question topic labels', () => {
+  it('every scored question has a topic of at most 4 words, all distinct', () => {
+    const topics = questionBank.map((q) => q.topic);
+    expect(topics).toHaveLength(28);
+    expect(new Set(topics).size).toBe(28);
+    for (const t of topics) expect(t.trim().split(/\s+/).length).toBeLessThanOrEqual(4);
+    expect(questionBank.find((q) => q.id === '4.3')?.topic).toBe('Model oversight');
+    expect(questionBank.find((q) => q.id === '7.4')?.topic).toBe('Last rollout');
   });
 });

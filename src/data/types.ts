@@ -66,6 +66,8 @@ export interface QuestionOption {
 export interface Question {
   readonly id: QuestionId;
   readonly dimension: DimensionId;
+  /** v1.4: a 2-4 word topic label, shown with the question id in strengths, gaps and cap lines (never sent to the model). */
+  readonly topic: string;
   readonly prompt: string;
   /** In the order the methodology lists them, i.e. ascending by points. */
   readonly options: readonly QuestionOption[];

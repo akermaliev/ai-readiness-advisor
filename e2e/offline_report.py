@@ -153,10 +153,10 @@ with sync_playwright() as p:
     check('7 dimension cards, D1 to D7', cards.count() == 7 and 'Culture & change readiness' in cards.nth(6).inner_text())
     d1 = page.get_by_test_id('dimension-card-D1')
     check('D1 card: score, level, strengths, gaps, contribution', '45/100' in d1.inner_text() and d1.get_by_test_id('dimension-level').inner_text() == 'Level 2 — Emerging'
-          and d1.get_by_test_id('dimension-strengths').count() == 1 and 'Q1.4: "Checked when something breaks"' in d1.get_by_test_id('dimension-gaps').inner_text() and 'pts' in d1.inner_text())
+          and d1.get_by_test_id('dimension-strengths').count() == 1 and 'Q1.4 Data quality checks: "Checked when something breaks"' in d1.get_by_test_id('dimension-gaps').inner_text() and 'pts' in d1.inner_text())
     check('D1 card, no top answers: "No answers at the top option"', d1.get_by_test_id('dimension-strengths').inner_text().strip() == 'No answers at the top option')
     check('No card says "none"', all('none' not in t for t in page.get_by_test_id('dimension-cards').locator('[data-testid=dimension-strengths], [data-testid=dimension-gaps]').all_inner_texts()))
-    check('D6 card shows its cap line (Q6.4 = 0)', page.get_by_test_id('dimension-card-D6').get_by_test_id('dimension-cap').inner_text() == 'Level 2 — capped from Level 3 because Q6.4 scored 0 (needs 1)')
+    check('D6 card shows its cap line (Q6.4 = 0)', page.get_by_test_id('dimension-card-D6').get_by_test_id('dimension-cap').inner_text() == 'Level 2 — capped from Level 3 because Q6.4 Freed-up time scored 0 (needs 1)')
     check('Uncapped cards show no cap line', page.get_by_test_id('dimension-cap').count() == 1)
     secs = page.locator('[data-testid=report] > section')
     # text_content, not inner_text: the Diagnostics label is uppercased by CSS.
@@ -233,7 +233,7 @@ with sync_playwright() as p:
         for _ in range(7): cp.get_by_role('button', name='Continue').click()   # D2 ... D7, problem
         cp.get_by_role('button', name='See my assessment').click()
         cap = cp.get_by_test_id('dimension-card-D1').get_by_test_id('dimension-cap')
-        check(f'Capped case at {w} px: "Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)"', cap.count() == 1 and cap.inner_text() == 'Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)')
+        check(f'Capped case at {w} px: "Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)"', cap.count() == 1 and cap.inner_text() == 'Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)')
         check(f'Capped case at {w} px: D1 card shows 75/100 and Level 2', '75/100' in cp.get_by_test_id('dimension-card-D1').inner_text() and cp.get_by_test_id('dimension-card-D1').get_by_test_id('dimension-level').inner_text() == 'Level 2 — Emerging')
         check(f'Capped case at {w} px: hollow vertices on D1 and D6, and the capped legend', cp.get_by_test_id('chart-capped-vertex').count() == 2 and cp.get_by_test_id('chart-capped-legend').count() == 1)
         moves = cp.get_by_test_id('sensitivity-list').locator('li').all_inner_texts()

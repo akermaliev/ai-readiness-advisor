@@ -213,7 +213,7 @@ export interface AnswerNote {
   readonly points: OptionPoints;
   /** The selected option's label. */
   readonly label: string;
-  /** e.g. 'Q1.4: "Never checked"'. */
+  /** e.g. 'Q1.4 Data quality checks: "Never checked"'. */
   readonly text: string;
 }
 
@@ -221,7 +221,7 @@ export interface DimensionAssessment {
   readonly dimensionId: DimensionId;
   /** e.g. "Level 3 — Established". */
   readonly level: string;
-  /** e.g. "Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)"; null when not capped. */
+  /** e.g. "Level 2 — capped from Level 4 because Q1.4 Data quality checks scored 0 (needs 2)"; null when not capped. */
   readonly cap: string | null;
   /** Top answers (`isTopAnswer`): the question's top option, or Q4.2 = 3. */
   readonly strengths: readonly AnswerNote[];
@@ -229,9 +229,11 @@ export interface DimensionAssessment {
   readonly gaps: readonly AnswerNote[];
 }
 
+const topicOf = (id: QuestionId): string => questionBank.find((q) => q.id === id)?.topic ?? '';
+
 const note = (q: Question, points: OptionPoints): AnswerNote => {
   const label = q.options.find((o) => o.points === points)?.label ?? '';
-  return { questionId: q.id, points, label, text: `Q${q.id}: "${label}"` };
+  return { questionId: q.id, points, label, text: `Q${q.id} ${q.topic}: "${label}"` };
 };
 
 export function dimensionAssessment(answers: RubricAnswers, m: DimensionMaturity): DimensionAssessment {
@@ -240,7 +242,7 @@ export function dimensionAssessment(answers: RubricAnswers, m: DimensionMaturity
   const belowTop = qs.filter((q) => !isTopAnswer(q.id, answers[q.id]));
   const lowest = Math.min(...belowTop.map((q) => answers[q.id]));
   const gaps = belowTop.filter((q) => answers[q.id] === lowest).map((q) => note(q, answers[q.id]));
-  const reasons = m.cappedBy.map((c) => `Q${c.questionId} scored ${c.points} (needs ${c.needed})`);
+  const reasons = m.cappedBy.map((c) => `Q${c.questionId} ${topicOf(c.questionId)} scored ${c.points} (needs ${c.needed})`);
   return {
     dimensionId: m.dimensionId,
     level: `Level ${m.level} — ${maturityLabel(m.level)}`,
