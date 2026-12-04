@@ -116,7 +116,7 @@ with sync_playwright() as p:
     d1_after = re.search(r'→\s*(\d+)', d1_move).group(1)
     check(f'Step 1 lists answer changes computed from the answers, ending at the sensitivity target (26 -> {d1_after})', path.count() == 1 and 'no model involved' in path.inner_text().lower() and f'headline from 26 to {d1_after}' in path.inner_text())
     check('Step 1 shows the level before and after (v1.4: Level 2 to Level 4)', '(Level 2 to Level 4)' in path.inner_text())
-    check('Step 3 shows what each deferral waits on, with the current answer', page.get_by_test_id('deferral-unlock').filter(has_text='Q1.2').count() == 1)
+    check('Step 3 shows what each deferral waits on, with its topic label and the current answer', page.get_by_test_id('deferral-unlock').filter(has_text='Q1.2 Source of truth (now:').count() == 1)
     summary_text = page.get_by_test_id('score-summary').inner_text()
     check('Computed summary shown, labeled no model involved', 'no model involved' in summary_text.lower() and 'headline score is 26' in summary_text)
     check("Model's own narrative never rendered", MODEL_NARRATIVE not in page.inner_text('body') and 'process maturity' not in page.inner_text('body'))

@@ -17,7 +17,7 @@ import { SENSITIVITY_TARGET } from '../data/bands';
 import type { GateResult, ReadinessInput, ScoringOutput } from '../data/types';
 import { assessMaturity, IMPROVEMENT_TARGET_LEVEL, MATURITY_LEVELS, questionMinimum } from '../engine';
 import type { VerifiedRecommendations } from '../model/gateVerification';
-import type { RoadmapView } from '../model/roadmapView';
+import { unlockText, type RoadmapView } from '../model/roadmapView';
 import { areaLabel, untilText } from '../model/display';
 import { isFlatSensitivity } from '../model/summary';
 import {
@@ -108,6 +108,8 @@ class Writer {
   bullet(s: string, color: [number, number, number] = INK) {
     this.doc.setFont('helvetica', 'normal').setFontSize(10);
     const lines = this.doc.splitTextToSize(pdfText(s), this.width - 14) as string[];
+    // Keep a short bullet's wrapped lines together, so a deferral's "Waits on" never splits across pages.
+    this.ensure(Math.min(lines.length, 10) * 13.5);
     lines.forEach((line, i) => {
       this.ensure(13.5);
       this.doc.setTextColor(...color);
@@ -275,9 +277,10 @@ export function buildReportPdf(input: PdfInput): jsPDF {
     if (r.pilotDependsOnFixFirst !== null) w.text(`Note: the suggested pilot depends on ${dimensionLabel(r.pilotDependsOnFixFirst)}, the dimension to fix first.`, { color: INK2 });
     if (rm.step3.length > 0) {
       w.space(4);
+      w.keep(60); // the heading stays with its first deferral (about three wrapped lines)
       w.text('Step 3. Later', { bold: true, gap: 1 });
       for (const d of rm.step3) {
-        w.bullet(`Defer ${d.title} until ${untilText(d.until)}.${d.unlock.length > 0 ? ` Waits on: ${d.unlock.map((u) => `Q${u.questionId} (now: "${u.current}")`).join('; ')}.` : ''}`);
+        w.bullet(`Defer ${d.title} until ${untilText(d.until)}.${d.unlock.length > 0 ? ` Waits on: ${d.unlock.map((u) => unlockText(u, '"', '"')).join('; ')}.` : ''}`);
       }
     }
     w.sub('Use cases');

@@ -11,7 +11,7 @@ import { buildFallbackRecommendations } from '../fallback';
 import { applyGateVerification } from '../gateVerification';
 import { answersBlock, buildRecommendationPrompt } from '../prompt';
 import { requestRecommendations } from '../recommend';
-import { buildRoadmapView } from '../roadmapView';
+import { buildRoadmapView, unlockText } from '../roadmapView';
 import { MODEL_RESPONSE_SCHEMA } from '../schema';
 import { isFlatSensitivity } from '../summary';
 import { parseModelReply } from '../validate';
@@ -136,7 +136,9 @@ describe('v1.3 — roadmap view', () => {
     expect(last?.headlineAfter).toBe(MEDIAN.scoreGeometric + (MEDIAN.sensitivity.find((s) => s.dimensionId === 'D1')?.delta ?? NaN));
     expect(view.step2.timing).toBe('alongside');
     expect(view.step2.goalNote).toMatch(/comes second/);
-    expect(view.step3[0]?.unlock).toEqual([{ questionId: '1.2', question: expect.any(String), current: 'Partly, one domain only' }]);
+    expect(view.step3[0]?.unlock).toEqual([{ questionId: '1.2', topic: 'Source of truth', question: expect.any(String), current: 'Partly, one domain only' }]);
+    // v1.4: the topic label is display only; page and PDF share this text.
+    expect(view.step3[0]?.unlock.map((u) => unlockText(u, '"', '"'))).toEqual(['Q1.2 Source of truth (now: "Partly, one domain only")']);
   });
 
   it('strong (flat): the fallback has nothing to close first and says why', () => {

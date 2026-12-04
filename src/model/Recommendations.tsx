@@ -8,7 +8,7 @@ import { buildFallbackRecommendations } from './fallback';
 import type { DisplayBlocked, DisplayUseCase, VerifiedRecommendations } from './gateVerification';
 import type { PdfRecommendations } from '../pdf/reportPdf';
 import { requestRecommendations } from './recommend';
-import { buildRoadmapView, type RoadmapView } from './roadmapView';
+import { buildRoadmapView, unlockText, type RoadmapView } from './roadmapView';
 
 /** Validation errors from the model's replies, shown on the page (Fix 3), never logged. */
 interface ReplyProblems { readonly first: readonly string[]; readonly retry: readonly string[] }
@@ -318,7 +318,7 @@ function RoadmapSteps({ roadmap, pilotDependsOnFixFirst }: { roadmap: RoadmapVie
                   <p className="text-ink-2" data-testid="deferral">Defer <span className="text-ink">{d.title}</span> until {untilText(d.until)}.</p>
                   {d.unlock.length > 0 && (
                     <p className="mt-0.5 text-xs text-ink-3" data-testid="deferral-unlock">
-                      Waits on: {d.unlock.map((u) => `Q${u.questionId} (now: \u201c${u.current}\u201d)`).join('; ')}
+                      Waits on: {d.unlock.map((u) => unlockText(u)).join('; ')}
                     </p>
                   )}
                 </li>

@@ -39,7 +39,18 @@ export interface RoadmapStep2 {
   readonly timing: 'alongside' | 'after' | null;
 }
 
-export interface UnlockAnswer { readonly questionId: QuestionId; readonly question: string; readonly current: string }
+export interface UnlockAnswer {
+  readonly questionId: QuestionId;
+  /** v1.4: the question's topic label, for display only (the model contract still carries bare ids). */
+  readonly topic: string;
+  readonly question: string;
+  readonly current: string;
+}
+
+/** One "Waits on" item, page and PDF: 'Q1.2 Source of truth (now: "…")'. */
+export function unlockText(u: UnlockAnswer, open = '“', close = '”'): string {
+  return `Q${u.questionId} ${u.topic} (now: ${open}${u.current}${close})`;
+}
 
 export interface RoadmapStep3 { readonly title: string; readonly until: string; readonly unlock: readonly UnlockAnswer[] }
 
@@ -55,7 +66,7 @@ const FLAT = 'No dimension is a clear priority (every fix-first move is worth 2 
 function currentLabel(input: ReadinessInput, id: QuestionId): UnlockAnswer | null {
   const q = questionBank.find((x) => x.id === id);
   const o = q?.options.find((x) => x.points === input.rubricAnswers[id]);
-  return q === undefined || o === undefined ? null : { questionId: id, question: q.prompt, current: o.label };
+  return q === undefined || o === undefined ? null : { questionId: id, topic: q.topic, question: q.prompt, current: o.label };
 }
 
 export function buildRoadmapView(result: VerifiedRecommendations, output: ScoringOutput, input: ReadinessInput): RoadmapView {
