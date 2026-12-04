@@ -47,9 +47,9 @@ export function App() {
         ) : session === null || output === null ? (
           <IntakeWizard onSubmit={(readiness, problem) => { setSession({ readiness, problem }); setPdfRecs(null); window.scrollTo({ top: 0 }); }} />
         ) : (
-          <Report output={output}>
+          <Report output={output} input={session.readiness}>
             <Recommendations output={output} problem={session.problem} answers={session.readiness} onResult={setPdfRecs} />
-            <SaveReport output={output} recommendations={pdfRecs} />
+            <SaveReport output={output} input={session.readiness} recommendations={pdfRecs} />
           </Report>
         )}
       </main>

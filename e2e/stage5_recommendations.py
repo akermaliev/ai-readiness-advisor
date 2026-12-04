@@ -12,7 +12,7 @@
 #   python -m http.server 8765 --directory dist        (in one terminal)
 #   pip install playwright && playwright install chromium
 #   python e2e/stage5_recommendations.py http://localhost:8765/index.html e2e/screenshots
-import json, os, sys
+import json, os, re, sys
 from playwright.sync_api import sync_playwright, expect
 
 def start(page):
@@ -111,7 +111,11 @@ with sync_playwright() as p:
     order = page.evaluate("() => { const r = document.querySelector('[data-testid=roadmap]'); const u = document.querySelector('[data-testid=use-case]'); return !!(r && u && (r.compareDocumentPosition(u) & Node.DOCUMENT_POSITION_FOLLOWING)); }")
     check('Roadmap comes before the use cases (v1.3)', rm.count() == 1 and order)
     path = page.get_by_test_id('improvement-path')
-    check('Step 1 lists answer changes computed from the answers, ending at the sensitivity target (26 -> 33)', path.count() == 1 and 'no model involved' in path.inner_text().lower() and 'headline from 26 to 33' in path.inner_text())
+    # The path ends where "Fix this first" says D1's Level 4 fix plan would take the headline (the same answer changes, v1.4).
+    d1_move = page.get_by_test_id('sensitivity-list').locator('li', has_text='Data maturity & accessibility').inner_text()
+    d1_after = re.search(r'→\s*(\d+)', d1_move).group(1)
+    check(f'Step 1 lists answer changes computed from the answers, ending at the sensitivity target (26 -> {d1_after})', path.count() == 1 and 'no model involved' in path.inner_text().lower() and f'headline from 26 to {d1_after}' in path.inner_text())
+    check('Step 1 shows the level before and after (v1.4: Level 2 to Level 4)', '(Level 2 to Level 4)' in path.inner_text())
     check('Step 3 shows what each deferral waits on, with the current answer', page.get_by_test_id('deferral-unlock').filter(has_text='Q1.2').count() == 1)
     summary_text = page.get_by_test_id('score-summary').inner_text()
     check('Computed summary shown, labeled no model involved', 'no model involved' in summary_text.lower() and 'headline score is 26' in summary_text)
@@ -135,7 +139,11 @@ with sync_playwright() as p:
     rd.locator('summary').click()
     check('Run details panel shows stop_reason and time (v1.2)', rd.count() == 1 and 'stop_reason' in rd.inner_text() and ' s' in rd.inner_text())
     check('No deferral line ends in ".." (v1.2 A6)', all(not t.strip().endswith('..') for t in page.get_by_test_id('deferral').all_inner_texts()) and page.get_by_test_id('deferral').count() >= 1)
-    check('Prompt names the six dimensions and the fix-first dimension', 'D2 Integration architecture:' in body['system'] and 'The dimension to fix first is D1 Data maturity & accessibility' in body['system'])
+    check('Prompt names the seven dimensions and the fix-first dimension', 'D2 Integration architecture:' in body['system'] and 'D7 Culture & change readiness:' in body['system'] and 'The dimension to fix first is D1 Data maturity & accessibility' in body['system'])
+    sent = body['system'] + body['messages'][0]['content']
+    check('v1.4: maturity levels and patterns are not sent to the model (the code owns them)', not any(t in sent for t in [
+        'Early across the board', 'Even at Level', 'Ready across the board', 'Tools ahead of direction', 'Ambition ahead of foundations',
+        'Systems ahead of people', 'Levels range from', 'Level 2 —', 'Level 3 —', 'capped from', 'maturity level']))
     storage = page.evaluate('() => JSON.stringify({l: Object.keys(localStorage), s: Object.keys(sessionStorage), c: document.cookie})')
     check(f'Nothing written to storage or cookies {storage}', storage == '{"l":[],"s":[],"c":""}')
     check('Key not rendered anywhere in page text', KEY not in page.inner_text('body'))

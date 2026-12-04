@@ -9,27 +9,30 @@ exactly how the score was built, and flags what not to attempt yet.
 2. [Why it exists](#why-it-exists)
 3. [How to use it](#how-to-use-it)
 4. [How a score is built](#how-a-score-is-built)
-5. [Methods](#methods)
-6. [What the model does, and what code checks](#what-the-model-does-and-what-code-checks)
-7. [Sources: evidence and judgment](#sources-evidence-and-judgment)
-8. [Validation status](#validation-status)
-9. [Privacy and your API key](#privacy-and-your-api-key)
-10. [Disclaimer and what this is not](#disclaimer-and-what-this-is-not)
-11. [Known limitations](#known-limitations)
-12. [Development](#development)
-13. [License](#license)
+5. [Maturity levels](#maturity-levels)
+6. [Methods](#methods)
+7. [What the model does, and what code checks](#what-the-model-does-and-what-code-checks)
+8. [Sources: evidence and judgment](#sources-evidence-and-judgment)
+9. [Validation status](#validation-status)
+10. [Privacy and your API key](#privacy-and-your-api-key)
+11. [Disclaimer and what this is not](#disclaimer-and-what-this-is-not)
+12. [Known limitations](#known-limitations)
+13. [Development](#development)
+14. [License](#license)
 
 ## Overview
 
-Twenty-four concrete questions about how a company works today produce a deterministic,
-auditable score across six dimensions: data, integration, process, governance, team and
-sponsorship. Hard gates flag the kinds of AI work a company should not attempt yet, each with
-what would clear it. An optional model call, with your own Anthropic API key, suggests use cases
+Twenty-eight concrete questions about how a company works today produce a deterministic,
+auditable assessment across seven dimensions: data, integration, process, governance, talent,
+strategy and culture. The report leads with a maturity profile: an estimated level for each
+dimension, the answer that capped it if one did, and the shape the seven levels make together.
+A weighted score and readiness band follow. Hard gates flag the kinds of AI work a company
+should not attempt yet, each with what would clear it. An optional model call, with your own Anthropic API key, suggests use cases
 against that assessment, and every suggestion is checked in code before it is shown. The report
 downloads as a PDF.
 
-**The assessment has no runtime dependency on an LLM.** The score, breakdown, diagnostics and
-gates are computed in the browser from the answers alone, and the full report renders with the
+**The assessment has no runtime dependency on an LLM.** The levels, score, breakdown, diagnostics
+and gates are computed in the browser from the answers alone, and the full report renders with the
 network disconnected. That is tested, not asserted (`e2e/offline_report.py`).
 
 **Live site:** [akermaliev.github.io/ai-readiness-advisor](https://akermaliev.github.io/ai-readiness-advisor/)
@@ -56,11 +59,13 @@ with its limits:
 
 1. **Who should answer:** one person who knows the process you want to improve. The questions
    are about current practice, not plans.
-2. **Time:** about 10 minutes for 24 questions, plus one unscored question about impact
+2. **Time:** about 10-15 minutes for 28 questions, plus one unscored question about impact
    assessments, then a short screen on what you want from AI (it never affects the score).
-3. **Read the report:** the band and headline score, where the score comes from, what to fix
-   first, the gates (what not to attempt yet, and what would clear each one), and how much the
-   industry weighting matters for your answers.
+3. **Read the report:** the maturity profile (a seven-sided chart of the dimension scores, each
+   dimension's level, and the pattern they form), a card per dimension with its strengths and
+   gaps, then the band and headline score, what to fix first, the gates (what not to attempt
+   yet, and what would clear each one), and how much the industry weighting matters for your
+   answers.
 4. **Optional recommendations:** paste your own Anthropic API key to get use cases tailored to
    your answers, or use the pre-written examples with no key. Use a dedicated key with a spending
    limit; usage is billed to your Anthropic account. The result leads with a three-step roadmap:
@@ -74,7 +79,8 @@ with its limits:
 ```mermaid
 flowchart LR
   P["Profile<br/>industry, size"] --> W["Weights<br/>base profile + size modifier"]
-  R["Rubric<br/>24 answers, 0-5 points"] --> N["6 dimension scores<br/>raw 0-20 → 0-100"]
+  R["Rubric<br/>28 answers, 0-5 points"] --> N["7 dimension scores<br/>raw 0-20 → 0-100"]
+  R --> L["Levels and pattern<br/>points + per-answer minimums"]
   N --> G["Headline<br/>weighted geometric mean"]
   W --> G
   N --> A["Weighted average<br/>for comparison"]
@@ -94,26 +100,110 @@ types and the code:
 | Inputs | What they do | Where they go |
 | --- | --- | --- |
 | **Profile** (industry, company size) | Select how answers are weighted and which gates apply. Earn no points. | `computeReadiness` |
-| **Rubric** (24 answers, 6 dimensions) | The only things scored. | `computeReadiness`; the selected labels also go to the optional model call |
+| **Rubric** (28 answers, 7 dimensions) | The only things scored. | `computeReadiness`; the selected labels also go to the optional model call |
 | **Governance fact** (has an impact assessment been done?) | Unscored. Feeds gate G-U5 and check C6 only. | `computeReadiness`; also the model call |
 | **Intent** (bottleneck, target area, notes, horizon) | Never touch the score. | The recommendation prompt only |
+
+## Maturity levels
+
+Since v1.4 the report leads with a level for each of the seven dimensions:
+
+| Id | Dimension |
+| --- | --- |
+| D1 | Data maturity & accessibility |
+| D2 | Integration architecture |
+| D3 | Process definition |
+| D4 | Governance & compliance |
+| D5 | Talent & capacity (named "Team & tooling capacity" before v1.4) |
+| D6 | Strategy & sponsorship |
+| D7 | Culture & change readiness (new in v1.4) |
+
+Each dimension has four questions worth up to 5 points, so 20 in all. A level needs two
+things: enough points, and every answer in the dimension at or above a minimum.
+
+| Level | Name | Points (of 20) | Every answer in the dimension at least |
+| --- | --- | --- | --- |
+| 1 | Ad hoc | 0-4 | no minimum |
+| 2 | Emerging | 5-9 | no minimum |
+| 3 | Established | 10-14 | 1 |
+| 4 | Consistent | 15-17 | 2 |
+| 5 | Leading | 18-20 | 4 |
+
+If an answer is below the minimum for the level its points reach, the dimension shows the
+highest level whose minimum every answer meets. Q4.2's scale is inverted (more sensitive data
+scores lower), so "Yes, with documented controls" counts as a top answer: it meets every
+minimum, and it is listed as a strength, never as a gap.
+
+The consequence, plainly: one weak answer caps a dimension however strong the other three are.
+
+- **5, 5, 5, 3** is 18 of 20 points, Level 5 by points, but shows **Level 4**: the 3 is below
+  Level 5's minimum of 4.
+- **5, 5, 5, 0** is 15 of 20 points, Level 4 by points, but shows **Level 2**: the 0 is below
+  Level 3's minimum of 1.
+
+The report says which answer capped it, for example "Level 2 — capped from Level 4 because Q1.4
+scored 0 (needs 2)". Each dimension's card also lists its strengths (answers at the top option)
+and gaps (its lowest answers), citing question ids. All of this text is written by code.
+
+**No overall maturity level.** Averaging seven levels into one would hide the unevenness the
+profile exists to show. Instead the report names the profile's pattern, checked in this order,
+first match wins:
+
+1. Early across the board: every dimension at Level 2 or below
+2. Ready across the board: every dimension at Level 4 or above
+3. Tools ahead of direction: D2 at least two levels above D6
+4. Ambition ahead of foundations: D6 at least two levels above the lower of D1 and D2
+5. Systems ahead of people: the lower of D5 and D7 at least two levels below the lower of D1
+   and D2
+6. Uneven: two or more levels between the highest and lowest dimension
+7. Even at Level N: otherwise (N is the level most dimensions share)
+
+A pattern describes the shape only; it never says what to do first. "Fix this first" stays the
+only priority the report gives.
+
+**The aggregate score is kept, openly.** The weighted geometric headline still sets the readiness
+band, ranks "Fix this first" (the sensitivity ranking) and sizes the fix plan. It is shown after
+the profile, smaller, because a single number is the less informative view of seven uneven
+dimensions.
+
+**The fix plan targets Level 4.** For the dimension to fix first, the computed answer changes
+first raise every answer below 2 to its first option at 2 or more, then raise answers one option
+at a time until the dimension reaches 75 (15 of 20 points). The report shows the level before
+and after. "Fix this first" ranks by these same changes: each dimension below Level 4 by the
+headline gain its fix plan would bring, so the plan's last headline is the ranking's number. On
+the chart, a dashed outline shows the profile once that dimension reaches Level 4, drawn only
+when the report has a fix plan, and a hollow amber dot marks each dimension an answer caps.
+
+**One respondent.** Every level comes from one person's unverified answers. Conn recommends
+assessing maturity in a cross-functional workshop; one respondent sees one part of the company,
+so read the levels as a starting point for that conversation, not a finding.
+
+**v1.3 and v1.4 scores are not comparable.** v1.4 added D7 and rescaled every industry profile's
+weights to make room for it, so the same answers give a different headline. The median persona
+moved from 51 to 48.
+
+Levels and dimensions informed by Conn, S. S. (2026). *The intelligence advantage: How business
+leaders win in the age of AI.* Business Academic Publishers, ch. 11, Table 11-2 (p. 229), which
+builds on CMM/CMMI (Carnegie Mellon SEI). Wording and rules are this project's own.
+
+Code: `src/engine/maturity.ts`.
 
 ## Methods
 
 Every calculation, the question it answers, and why this method. Notation: `d_i` is dimension
-*i*'s score (0-100), `w_i` its weight (the six sum to 100). Code: `src/engine/scores.ts`.
+*i*'s score (0-100), `w_i` its weight (the seven sum to 100). Code: `src/engine/scores.ts`.
 
 | Calculation | What it answers | Method, and why |
 | --- | --- | --- |
 | **Normalization** | How complete is each dimension? | Four questions per dimension, each worth 0-5 points, so a raw 0-20; `d_i = raw / 20 × 100`. Every dimension has the same maximum (asserted in tests), so no dimension is favored by having more or bigger questions. |
-| **Weight resolution** | How much does each dimension matter for *this* company? | `w_i = base_i(industry) + modifier_i(size)`. Five base profiles, each summing to 100; four size bands whose modifiers sum to 0, so every combination still sums to 100 with no negative weight (all 20 checked in tests). Small companies shift weight to people and sponsorship (one departure can end an initiative); large ones to integration and governance (complexity). The weights are judgment; see [Sources](#sources-evidence-and-judgment). |
+| **Weight resolution** | How much does each dimension matter for *this* company? | `w_i = base_i(industry) + modifier_i(size)`. Five base profiles, each summing to 100; four size bands whose modifiers sum to 0, so every combination still sums to 100 with no negative weight (all 20 checked in tests). Small companies shift weight to talent and sponsorship (one departure can end an initiative); large ones to integration and governance (complexity). Culture (D7) has no size shift. The weights are judgment; see [Sources](#sources-evidence-and-judgment). |
 | **Headline (geometric)** | How ready is the company, when a strong area cannot make up for a missing one? | `S_geom = Π max(d_i, 1)^(w_i/100)`, the weighted geometric mean, rounded to a whole number. Readiness is non-compensatory: excellent data does not rescue a process with no owner. A geometric mean punishes a weak dimension far more than an average does. |
 | **The floor of 1** | What happens at 0? | Each `d_i` is floored at 1 before taking logs. This is a deliberate calibration setting, not a divide-by-zero guard. At 1, `ln(d) = 0`, so a missing capability adds nothing rather than subtracting from the others; any other floor either lets "nothing" subtract or treats it as "something". The price is a cliff near zero (one answer can move the headline a band), so the report names every dimension at 0 and says the headline is floor-dominated. |
 | **Weighted average and gap** | How much are strong dimensions masking weak ones? | `S_arith = Σ w_i × d_i / 100`, shown beside the headline. The gap `S_arith − S_geom` is clamped at 0 and banded: balanced [0, 5), moderate [5, 15], severe (15, ∞). The imbalance note appears from a gap of 5, the band boundary. |
 | **Contribution** | Where does the weighted average come from? | `w_i × d_i / 100` points per dimension, summing to the weighted average. Drawn as bars whose full length is the dimension's weight. |
-| **Dispersion** | Is the company's shape lopsided, whatever the weights? | Population σ and range of the six unweighted scores; flagged above σ 20. Unweighted on purpose: this describes the company, not the profile. |
+| **Dispersion** | Is the company's shape lopsided, whatever the weights? | Population σ and range of the seven unweighted scores; flagged above σ 20. Unweighted on purpose: this describes the company, not the profile. |
 | **Largest weighted shortfall** | Where is the company losing the most points right now? | `argmax w_i × (100 − d_i) / 100`. Ties go to the heavier weight, then D-order. Descriptive only. |
-| **Marginal sensitivity ("Fix this first")** | Which single improvement would lift the headline most? | For each dimension below 75, recompute the headline with it raised to 75 ("adequate") and rank by the gain Δ. Dimensions at or above 75 have Δ = 0. It can disagree with the largest shortfall, on purpose: the geometric headline rewards lifting the weakest link, even a lightly weighted one. When every Δ is 2 points or less, the report says no dimension is a clear priority, since the order then comes down to rounding. |
+| **Marginal sensitivity ("Fix this first")** | Which single improvement would lift the headline most? | For each dimension below Level 4 (after the minimum check, so a capped dimension at 75 or more counts), apply its Level 4 fix plan's answer changes, recompute the headline, and rank by the gain Δ; ties go to the heavier weight, then D-order. Dimensions at Level 4 or above have Δ = 0. Since v1.4; before, each dimension below 75 was raised to exactly 75. It can disagree with the largest shortfall, on purpose: the geometric headline rewards lifting the weakest link, even a lightly weighted one. When every Δ is 2 points or less, the report says no dimension is a clear priority, since the order then comes down to rounding. |
 | **Cross-profile range** | How much do the weights (our estimates) matter for this company? | The headline under all five industry profiles, size held fixed. For balanced companies the spread is narrow (the calibration personas vary by 2-5 points at their size band); it widens for lopsided ones. This is a finding, not a defect: the weights matter most where a company is uneven. |
 | **Gates** | What should this company not attempt yet, regardless of score? | 15 boolean rules on answers (plus industry and, for G-U5, the impact-assessment fact), independent of the score. *Block* removes a kind of use case; *warn* narrows it. Every gate shows what would clear it. Thresholds are tuned to prefer a false block over a false pass. |
 | **Consistency checks** | Do the answers contradict each other? | Six checks (C1-C6), such as claiming governance readiness with no written policy (C2) or on sensitive data with no completed impact assessment (C6). They flag low confidence; they never change the score. |
@@ -127,11 +217,12 @@ Every calculation, the question it answers, and why this method. Notation: `d_i`
   option marked, plus the unscored impact-assessment answer
 - the problem statement
 - the constraints it needs to honor them: active gates with their effect text, the ten gate
-  categories with a definition and a "does not count" example each, the six dimensions' names,
+  categories with a definition and a "does not count" example each, the seven dimensions' names,
   the dimension to fix first, and (when the back-office nudge applies) the pre-written
   alternative
 
-The score is never computed by the model, and raw answer points are not sent.
+The score is never computed by the model, and raw answer points are not sent. Maturity levels
+and the profile pattern are not sent either: the code owns them.
 
 **What it is told:**
 - Every use case must be an AI-assisted workflow. Data, integration and process remediation
@@ -164,7 +255,7 @@ The score is never computed by the model, and raw answer points are not sent.
   - the number of use cases
   - that the pilot is one of them (ignoring case, quotes and trailing punctuation)
   - that the prerequisite names the fix-first dimension (or, on a flat ranking, is empty or names
-    a dimension below adequate)
+    a dimension below Level 4)
   - that every question a deferral waits on is answered below its top option
   - that every dimension id in visible text carries its exact name
   - One retry is allowed; what was wrong is shown on the page, collapsed.
@@ -173,10 +264,10 @@ The score is never computed by the model, and raw answer points are not sent.
   unblock it.
 - **Pilot flag:** a pilot that depends on the dimension to fix first is flagged, not removed.
 - **The prerequisite's answer changes:** computed by the engine, not the model. Starting from the
-  company's answers, it raises that dimension's answers one option at a time until the dimension
-  reaches adequate (75), recomputing the whole assessment after each change, and lists the
-  resulting dimension score, headline and any gate that stops firing. It is one route, not the
-  only one.
+  company's answers, it brings that dimension to Level 4: first every answer below 2 to its first
+  option at 2 or more, then one option at a time until the dimension reaches 75. It recomputes
+  the whole assessment after each change, and lists the resulting dimension score, headline and
+  any gate that stops firing, plus the level before and after. It is one route, not the only one.
 - **Score narrative:** computed from the scoring output, not written by the model, and labeled
   as such.
 - **Run details panel:** shows each reply's stop reason, token counts and time, and nothing
@@ -189,7 +280,8 @@ them. They don't.
 
 | Design choice | Basis | Evidence or judgment |
 | --- | --- | --- |
-| The six dimensions | The author's synthesis of the areas covered by [Google Cloud's AI Adoption Framework](https://cloud.google.com/resources/cloud-ai-adoption-framework-whitepaper) and [Microsoft's Cloud Adoption Framework for AI](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/scenarios/ai/) | Evidence-informed synthesis; the split into these six is judgment |
+| The seven dimensions | The author's synthesis of the areas covered by [Google Cloud's AI Adoption Framework](https://cloud.google.com/resources/cloud-ai-adoption-framework-whitepaper) and [Microsoft's Cloud Adoption Framework for AI](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/scenarios/ai/); D7 culture and change readiness informed by Conn (2026), ch. 11, Table 11-2 (p. 229) | Evidence-informed synthesis; the split into these seven is judgment |
+| Maturity levels | Conn (2026), ch. 11, Table 11-2 (p. 229), which builds on CMM/CMMI (Carnegie Mellon SEI); see [Maturity levels](#maturity-levels) for the full credit | Informed by a published model; the point cut-offs, per-answer minimums, Q4.2 rule and patterns are **judgment** |
 | Industry weights and size modifier | Reasoning about what kills AI initiatives in each sector | **Judgment** |
 | Question point values | Reasoned; checked only against the three authored personas | **Judgment** |
 | Geometric headline and its floor | Geometric aggregation limits compensability between components; the standard reference is the OECD/JRC [*Handbook on Constructing Composite Indicators*](https://www.oecd.org/en/publications/handbook-on-constructing-composite-indicators-methodology-and-user-guide_9789264043466-en.html) (2008). The floor is chosen for `ln(1) = 0` | Method choice |
@@ -224,15 +316,17 @@ page loaded but does not report the raw HTTP status.
 
 ## Validation status
 
-The arithmetic is verified by 184 unit tests (every calculation, every boundary, hand-computed
-outputs). Whether the score measures readiness is not.
+The arithmetic is verified by 227 unit tests (every calculation, every boundary, hand-computed
+outputs, and every answer combination for the maturity levels). Whether the score measures
+readiness is not.
 
 Three authored personas land in their target ranges at the 50-250 anchor: weak **26**, median
-**51**, strong **77**. They were written to land there, so this shows the point values behave
+**48**, strong **76** (v1.3: 26, 51, 77). Their patterns are Early across the board, Even at
+Level 2 and Uneven. They were written to land there, so this shows the point values behave
 sensibly, not that they are right. Moving any single answer one option level changes their
 headline by at most 4 points.
 
-The recommendation layer is tested against mocked API replies (57 browser checks: valid,
+The recommendation layer is tested against mocked API replies (59 browser checks: valid,
 malformed, gate-violating, cut-off and failed calls). Real calls to the API succeeded on v1.1
 and v1.2; the v1.3 reply format (roadmap fields) has so far been exercised only against mocks.
 If a live reply does not fit the format, the app retries once and then shows the pre-written
@@ -289,22 +383,25 @@ checked only against three authored personas, never against companies with known
    passes. G-H1 and G-F3 fire on "minimal sensitive data", since the regimes behind them have
    no de minimis threshold; they therefore fire for most healthcare and financial respondents.
 5. **No benchmarking.** The score is absolute against the rubric.
-6. **Culture and change readiness are excluded**, because they cannot be asked about honestly in
-   a self-report form.
-7. **The gate check verifies a suggestion's tagged categories, not their meaning.** It cannot
+6. **Culture and change readiness (D7) is self-reported like everything else.** Its questions ask
+   about things that happened (what staff were told, whether experiments were shared, how the
+   last new tool landed), not attitudes, but one respondent can still read their own culture
+   kindly.
+7. **How "Fix this first" is chosen:** every dimension below Level 4 is ranked by how much its Level 4 fix plan would raise the headline, so a dimension capped by one answer counts even at 75 or more.
+8. **The gate check verifies a suggestion's tagged categories, not their meaning.** It cannot
    tell whether the model tagged them correctly, so an under-tagged suggestion can pass. The
    categories are shown on every card so a reader can judge. A keyword check was considered and
    rejected: it would put a fuzzy heuristic inside the one deterministic layer.
-8. **The model's recommendations are checked for structure, gates and naming, not for truth.**
+9. **The model's recommendations are checked for structure, gates and naming, not for truth.**
    Code confirms that dimensions are named correctly and the pilot and prerequisite follow the
    fix-first rule; it cannot confirm that a suggested use case is a good idea, or that a
    `dependsOnDimension` is labeled honestly.
-9. **The impact-assessment question is a flag, not an assessment.** It does not determine
+10. **The impact-assessment question is a flag, not an assessment.** It does not determine
    whether one is legally required.
-10. **The pre-written examples are thin for heavily gated companies.** For some answer patterns
+11. **The pre-written examples are thin for heavily gated companies.** For some answer patterns
     every example for the industry is gated, so the no-key fallback has no usable pilot.
-11. **Single-session, no persistence**, so no re-assessment over time.
-12. **The PDF's built-in font covers Latin script only.** A company name, or model text, in
+12. **Single-session, no persistence**, so no re-assessment over time.
+13. **The PDF's built-in font covers Latin script only.** A company name, or model text, in
     another script (Cyrillic, CJK) prints as "?". The page warns when a company name is affected.
 
 This tool encodes a defensible methodology and makes its reasoning visible. It does not replace
@@ -318,7 +415,7 @@ when a PDF is requested).
 ```bash
 npm install          # on a fresh clone; if node_modules came from another OS, delete it first
 npm run dev          # local dev server
-npm test             # 184 unit tests: invariants, engine, calibration, model layer, PDF, site
+npm test             # 227 unit tests: invariants, engine, maturity levels, calibration, model layer, PDF, site
 npm run typecheck    # whole app + the browser-free core
 npm run build        # typecheck + static build into dist/
 ```
@@ -327,9 +424,9 @@ Browser tests (Python Playwright; `site.py` also needs `pypdf` and Node 22.6 or 
 
 ```bash
 npm run build && python -m http.server 8765 --directory dist
-python e2e/offline_report.py         http://localhost:8765/index.html e2e/screenshots   # 68 checks
-python e2e/stage5_recommendations.py http://localhost:8765/index.html e2e/screenshots   # 57 checks
-python e2e/site.py dist e2e/screenshots                                                 # 54 checks, served with the production security headers
+python e2e/offline_report.py         http://localhost:8765/index.html e2e/screenshots   # 113 checks
+python e2e/stage5_recommendations.py http://localhost:8765/index.html e2e/screenshots   # 59 checks
+python e2e/site.py dist e2e/screenshots                                                 # 71 checks, served with the production security headers
 ```
 
 **Deploy.** The site is static: `npm run build`, then publish `dist/`. It is hosted on GitHub

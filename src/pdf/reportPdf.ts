@@ -4,8 +4,9 @@
  * Loaded only when the visitor asks for it (dynamic import), so jsPDF is not in the initial
  * bundle. Built from the same ScoringOutput the page renders, in the page's section order.
  *
- * Inputs are deliberately narrow: the scoring output, the optional company name, the date,
- * and — only if generated this session — the verified recommendations with the model id.
+ * Inputs are deliberately narrow: the scoring output, the answers (v1.4: for the maturity
+ * levels and the fix plan, both computed in code), the optional company name, the date, and —
+ * only if generated this session — the verified recommendations with the model id.
  * The API key is not an input, so it cannot reach the file.
  *
  * jsPDF's built-in Helvetica covers Windows-1252 only, so symbols outside it (sigma, arrows,
@@ -13,15 +14,19 @@
  */
 import { jsPDF } from 'jspdf';
 import { SENSITIVITY_TARGET } from '../data/bands';
-import type { GateResult, ScoringOutput } from '../data/types';
+import type { GateResult, ReadinessInput, ScoringOutput } from '../data/types';
+import { assessMaturity, IMPROVEMENT_TARGET_LEVEL, MATURITY_LEVELS, questionMinimum } from '../engine';
 import type { VerifiedRecommendations } from '../model/gateVerification';
 import type { RoadmapView } from '../model/roadmapView';
 import { areaLabel, untilText } from '../model/display';
 import { isFlatSensitivity } from '../model/summary';
 import {
-  bandFraming, categoryLabel, compensationText, dimensionLabel, dimensionName, gateEffectText, industryLabel, industryRationale, sizeLabel,
+  bandFraming, categoryLabel, compensationText, dimensionLabel, dimensionName, gateEffectText, industryLabel, industryRationale, NO_GAPS, NO_STRENGTHS,
+  sizeLabel,
 } from '../report/lookups';
-import { APP_VERSION } from '../site';
+import { maturityChartData } from '../report/chartGeometry';
+import { APP_VERSION, METHODOLOGY_VERSION } from '../site';
+import { chartHeight, drawMaturityChart } from './maturityChartPdf';
 import { pdfText } from './pdfText';
 
 export { pdfText } from './pdfText';
@@ -32,6 +37,7 @@ export type PdfRecommendations =
 
 export interface PdfInput {
   readonly output: ScoringOutput;
+  readonly input: ReadinessInput;
   readonly companyName: string | null;
   readonly date: Date;
   readonly recommendations: PdfRecommendations | null;
@@ -59,6 +65,11 @@ const INK3: [number, number, number] = [125, 125, 118];
 const LINE: [number, number, number] = [220, 220, 214];
 const ACCENT: [number, number, number] = [42, 120, 214];
 const TRACK: [number, number, number] = [205, 226, 251];
+/** The page's accent at 15% on white, for the chart's fill. */
+const ACCENT_FILL: [number, number, number] = [223, 235, 249];
+const SERIOUS: [number, number, number] = [176, 84, 48];
+/** The page's --warning-strong (#b26b00): the chart's capped-dimension marker. */
+const WARNING: [number, number, number] = [178, 107, 0];
 
 class Writer {
   y: number = PAGE.margin;
@@ -69,6 +80,10 @@ class Writer {
     if (this.y + h > PAGE.h - PAGE.margin - 24) { this.doc.addPage(); this.y = PAGE.margin; }
   }
   space(h: number) { this.y += h; }
+  /** Reserves `h` points (on a new page if needed), draws at the current y, then moves past it. */
+  drawn(h: number, draw: (y: number) => void) { this.ensure(h); draw(this.y); this.y += h; }
+  /** Starts a new page unless `h` points still fit, so a block is not split across pages. */
+  keep(h: number) { this.ensure(h); }
   text(s: string, o: { size?: number; bold?: boolean; color?: [number, number, number]; indent?: number; gap?: number } = {}) {
     const size = o.size ?? 10;
     const indent = o.indent ?? 0;
@@ -118,6 +133,8 @@ const GATE_LABEL: Readonly<Record<Exclude<GateResult['status'], 'passed'>, strin
 
 export function buildReportPdf(input: PdfInput): jsPDF {
   const { output, recommendations } = input;
+  const maturity = assessMaturity(input.input.rubricAnswers);
+  const chart = maturityChartData(output, input.input, maturity);
   const doc = new jsPDF({ unit: 'pt', format: 'letter', compress: true });
   doc.setProperties({ title: `AI readiness report${input.companyName ? ` - ${pdfText(input.companyName)}` : ''}`, creator: `AI Readiness Advisor v${APP_VERSION}` });
   const w = new Writer(doc);
@@ -125,12 +142,44 @@ export function buildReportPdf(input: PdfInput): jsPDF {
   // Cover block
   w.text('AI Readiness Report', { size: 20, bold: true, gap: 4 });
   if (input.companyName !== null && input.companyName.trim() !== '') w.text(input.companyName.trim(), { size: 13, gap: 4 });
-  w.text(`${industryLabel(output.industry)} · company size ${sizeLabel(output.sizeBand)} · ${isoDate(input.date)} · AI Readiness Advisor v${APP_VERSION}`, { size: 9.5, color: INK2, gap: 8 });
+  w.text(`${industryLabel(output.industry)} · company size ${sizeLabel(output.sizeBand)} · ${isoDate(input.date)} · AI Readiness Advisor v${APP_VERSION} · Methodology v${METHODOLOGY_VERSION}`, { size: 9.5, color: INK2, gap: 8 });
   w.text('This is a directional input based on unverified self-report. Budget, timing, and internal context are not captured, and the decision rests with you. It is not professional, legal or compliance advice.', { size: 9.5, color: INK2, gap: 4 });
 
-  // 1. Band and score
-  w.heading('1. Readiness band and score');
-  w.text(`${output.band.label} (band range ${output.band.lower}-${output.band.upper})`, { size: 14, bold: true, gap: 1 });
+  // 1. Maturity profile (v1.4): chart, pattern, basis
+  w.heading('1. Maturity profile');
+  const size = 330;
+  w.drawn(chartHeight(doc, size, chart, w.width) + 6, (y) => drawMaturityChart(doc, PAGE.margin + (w.width - size) / 2, y, size, chart,
+    { ink: INK, ink2: INK2, ink3: INK3, line: LINE, accent: ACCENT, accentFill: ACCENT_FILL, warning: WARNING }, w.width));
+  if (chart.after !== null) {
+    w.text(`Dashed outline: ${dimensionLabel(chart.after.dimensionId)} at ${chart.after.scores[chart.after.dimensionId]} once it reaches Level 4; every other dimension unchanged.`, { size: 9, color: INK2, gap: 6 });
+  }
+  w.text(maturity.patternLabel, { size: 13, bold: true, gap: 1 });
+  w.text(maturity.patternDescription, { color: INK2, gap: 4 });
+  w.text('Levels estimated from unverified self-report', { size: 9, bold: true, color: INK2, gap: 1 });
+  w.text(`${MATURITY_LEVELS.map((l) => `Level ${l.level} ${l.label} (${l.minPoints}-${l.maxPoints} of 20)`).join(' · ')}. A level also needs every answer in the dimension at a minimum: Level 3 at least ${questionMinimum(3)}, Level 4 at least ${questionMinimum(4)}, Level 5 at least ${questionMinimum(5)} (Q4.2 "Yes, with documented controls" counts as a top answer). There is no overall level. Methodology v${METHODOLOGY_VERSION}.`, { size: 8.5, color: INK3 });
+
+  // 2. Dimensions (v1.4 cards): score, level, cap, strengths, gaps, contribution bar
+  w.keep(210); // the heading, its intro and the first card stay together
+  w.heading('2. Dimensions');
+  w.text(`Each card shows the dimension's score and level, the answers at the top option, and the lowest answers. The bar's full length is how much the dimension can contribute under your profile; the filled part is what it contributes to the weighted average of ${output.scoreArithmetic}.`, { size: 9.5, color: INK2, gap: 6 });
+  const maxWeight = Math.max(...output.dimensions.map((d) => d.weight));
+  for (const d of output.dimensions) {
+    const a = maturity.assessments.find((x) => x.dimensionId === d.id);
+    w.keep(a?.cap != null ? 110 : 95);
+    w.text(`${d.id} ${dimensionName(d.id)}: ${d.normalized}/100`, { bold: true, gap: 1 });
+    if (a !== undefined) {
+      w.text(a.level, { gap: 1 });
+      if (a.cap !== null) w.text(a.cap, { color: SERIOUS, gap: 1 });
+      w.text(a.strengths.length === 0 ? NO_STRENGTHS : `Strengths: ${a.strengths.map((n) => n.text).join('; ')}`, { size: 9, color: INK2, gap: 1 });
+      w.text(a.gaps.length === 0 ? NO_GAPS : `Gaps: ${a.gaps.map((n) => n.text).join('; ')}`, { size: 9, color: INK2, gap: 2 });
+    }
+    w.bar(d.weight === 0 ? 0 : d.contribution / d.weight, d.weight / maxWeight);
+    w.text(`${d.contribution.toFixed(1)} of ${d.weight} pts · weight ${d.weight}`, { size: 8.5, color: INK2, gap: 8 });
+  }
+
+  // 3. Band and score (secondary since v1.4)
+  w.heading('3. Readiness band and score');
+  w.text(`${output.band.label} (band range ${output.band.lower}-${output.band.upper})`, { size: 12, bold: true, gap: 1 });
   w.text(bandFraming(output.band.label), { color: INK2, gap: 6 });
   w.text(`Headline score (weighted geometric mean): ${output.scoreGeometric}`, { bold: true });
   w.text(`Weighted average, for comparison: ${output.scoreArithmetic}`);
@@ -141,27 +190,21 @@ export function buildReportPdf(input: PdfInput): jsPDF {
   }
   w.text(`Weighted for ${industryLabel(output.industry)}, company size ${sizeLabel(output.sizeBand)}. ${industryRationale(output.industry)}`, { size: 9, color: INK2 });
 
-  // 2. Where the score comes from
-  w.heading('2. Where the score comes from');
-  w.text(`Each bar's full length is how much that dimension can contribute under your profile; the filled part is what it contributes to the weighted average of ${output.scoreArithmetic}.`, { size: 9.5, color: INK2, gap: 6 });
-  const maxWeight = Math.max(...output.dimensions.map((d) => d.weight));
-  for (const d of output.dimensions) {
-    w.text(`${d.id} ${dimensionName(d.id)}: ${d.normalized}/100 · weight ${d.weight} · ${d.contribution.toFixed(1)} of ${d.weight} pts`, { gap: 1 });
-    w.bar(d.weight === 0 ? 0 : d.contribution / d.weight, d.weight / maxWeight);
-  }
-
-  // 3. Diagnostics
-  w.heading('3. Diagnostics');
+  // 4. Diagnostics
+  w.heading('4. Diagnostics');
   w.text(`Shape: ${output.dispersion.unbalanced ? 'unbalanced readiness' : 'balanced shape'}. Spread across dimensions: sigma ${output.dispersion.sigma.toFixed(1)}, range ${output.dispersion.range} points (flagged above sigma 20).`);
   w.text(`Largest weighted shortfall: ${dimensionName(output.bottleneck.dimensionId)}, ${output.bottleneck.weightedShortfall.toFixed(1)} points of the weighted average.`);
-  w.sub(`Fix this first (raising each dimension to adequate, ${SENSITIVITY_TARGET}/100)`);
+  w.sub('Fix this first (bringing each dimension below Level 4 up to it)');
+  w.text(`Each move is that dimension's fix plan: every answer raised to at least ${questionMinimum(IMPROVEMENT_TARGET_LEVEL)}, then the fewest further steps to ${SENSITIVITY_TARGET}/100.`, { size: 9, color: INK2, gap: 2 });
   const moves = output.sensitivity.filter((s) => s.delta > 0);
-  if (moves.length === 0) w.text(`Every dimension is already at or above ${SENSITIVITY_TARGET}.`);
+  if (moves.length === 0) {
+    w.text(maturity.dimensions.every((m) => m.level >= IMPROVEMENT_TARGET_LEVEL) ? 'Every dimension is already at Level 4 or above.' : 'No fix plan moves the headline by a whole point.');
+  }
   moves.forEach((s, i) => w.text(`${i + 1}. ${dimensionName(s.dimensionId)}: ${output.scoreGeometric} -> ${output.scoreGeometric + s.delta} (+${s.delta})`, { indent: 8, gap: 1 }));
   if (isFlatSensitivity(output)) w.text('No dimension is a clear priority: every move here is worth 2 points or less, so the order comes down to rounding.', { color: INK2, gap: 2 });
 
-  // 4. Gates, 5. confidence flags
-  w.heading('4. Gates');
+  // 5. Gates, 6. confidence flags
+  w.heading('5. Gates');
   const active = output.gates.filter((g) => g.status !== 'passed');
   const passed = output.gates.filter((g) => g.status === 'passed');
   if (active.length === 0) w.text('No gate is triggered by your answers.');
@@ -174,14 +217,14 @@ export function buildReportPdf(input: PdfInput): jsPDF {
   }
   if (passed.length > 0) w.text(`${passed.length} other gate${passed.length === 1 ? '' : 's'} checked and passed: ${passed.map((g) => g.id).join(', ')}.`, { size: 9, color: INK2 });
   // Numbered in order of what is present: the low-confidence section only appears when a check trips (v1.3).
-  let section = 5;
+  let section = 6;
   if (output.confidenceFlags.length > 0) {
     w.heading(`${section++}. Low-confidence input`);
     for (const f of output.confidenceFlags) w.bullet(`${f.id}: ${f.description}`);
     w.text('These flags never adjust the score. They mark answers worth double-checking.', { size: 9, color: INK2 });
   }
 
-  // 6. Cross-profile
+  // Cross-profile (6, or 7 after the confidence flags)
   w.heading(`${section}. How much the weights matter`);
   const scores = output.crossProfile.map((c) => c.score);
   const min = Math.min(...scores);
@@ -215,7 +258,7 @@ export function buildReportPdf(input: PdfInput): jsPDF {
         { indent: 8, gap: 1 }));
       const last = path.steps[path.steps.length - 1];
       w.text(path.reachesTarget
-        ? `Together: ${dimensionLabel(path.dimensionId)} from ${path.dimensionBefore} to ${last?.dimensionAfter ?? path.dimensionBefore}, headline from ${path.headlineBefore} to ${last?.headlineAfter ?? path.headlineBefore}. Each change raises one answer as little as possible; other routes exist.`
+        ? `Together: ${dimensionLabel(path.dimensionId)} from ${path.dimensionBefore} to ${last?.dimensionAfter ?? path.dimensionBefore} (Level ${path.levelBefore} to Level ${path.levelAfter}), headline from ${path.headlineBefore} to ${last?.headlineAfter ?? path.headlineBefore}. Each change raises one answer as little as possible; other routes exist.`
         : `Even with every answer in ${dimensionLabel(path.dimensionId)} at its top option, it stays below ${path.target}.`, { size: 9, color: INK2 });
     }
     w.space(4);

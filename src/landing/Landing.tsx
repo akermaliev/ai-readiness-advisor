@@ -21,7 +21,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
       <h2 className="mt-7 text-sm font-semibold uppercase tracking-wide text-ink-3">Why it exists</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink-2">
         Many companies are adopting AI because everyone else is, without a plan for where it fits or what has to be true
-        first. This tool asks about the foundations (data, systems, processes, governance, people and sponsorship) before
+        first. This tool asks about the foundations (data, systems, processes, governance, people, sponsorship and culture) before
         any use case gets picked. In MIT NANDA&rsquo;s 2025 study, &ldquo;95% of organizations are getting zero return&rdquo;
         from their generative AI spending. That comes from 52 interviews, a survey of 153 leaders and about 300 public
         deployments, with success judged by the organizations themselves, so it describes a pattern, not a cause.{' '}
@@ -33,7 +33,7 @@ export function Landing({ onStart }: { onStart: () => void }) {
 
       <h2 className="mt-7 text-sm font-semibold uppercase tracking-wide text-ink-3">How to use it</h2>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-ink-2" data-testid="how-to">
-        <li>Answer 24 questions about current practice. It takes about 10 minutes, and works best answered by one person who knows the process you want to improve.</li>
+        <li>Answer 28 questions about current practice. It takes about 10-15 minutes, and works best answered by one person who knows the process you want to improve.</li>
         <li>Read the report: your score, how it was built, what to fix first, and what not to attempt yet.</li>
         <li>Optionally, add your own Anthropic API key for recommendations tailored to your answers, or use the pre-written examples.</li>
         <li>Download the report as a PDF.</li>

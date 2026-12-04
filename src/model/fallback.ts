@@ -6,7 +6,6 @@
  * back-office injection as a live response.
  */
 import { backOfficeExamples } from '../data/backOfficeExamples';
-import { SENSITIVITY_TARGET } from '../data/bands';
 import { questionsByDimension } from '../data/questionBank';
 import type { ModelResponse, ProblemStatement, QuestionId, ReadinessInput, ScoringOutput } from '../data/types';
 import { blockedCategories } from '../engine/gateEvaluation';
@@ -54,10 +53,10 @@ export function buildFallbackResponse(output: ScoringOutput, problem: ProblemSta
         goalNote: null,
       },
       prerequisite: fixFirst === null ? null
-        : `Bring ${dimensionLabel(fixFirst)} to adequate (${SENSITIVITY_TARGET}/100): the top move in "Fix this first".`,
+        : `Bring ${dimensionLabel(fixFirst)} to Level 4: the top move in "Fix this first".`,
       defer: useCases.filter((u) => u.title !== pilot?.title).map((u) => ({
         useCaseTitle: u.title,
-        until: fixFirst === null ? 'the pilot has run for a quarter' : `${dimensionLabel(fixFirst)} reaches adequate`,
+        until: fixFirst === null ? 'the pilot has run for a quarter' : `${dimensionLabel(fixFirst)} reaches Level 4`,
         unlockAnswers: unlock,
       })),
     },

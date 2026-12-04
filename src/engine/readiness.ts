@@ -80,7 +80,7 @@ export function computeReadiness(input: ReadinessInput): ScoringOutput {
     compensationBand: assignCompensationBand(compensationGap),
     dispersion: computeDispersion(d),
     bottleneck: computeBottleneck(d, weights),
-    sensitivity: computeSensitivity(d, weights).map((s) => ({
+    sensitivity: computeSensitivity(d, weights, rubricAnswers).map((s) => ({
       dimensionId: s.dimensionId,
       delta: round(s.counterfactual, 0) - scoreGeometric,
     })),

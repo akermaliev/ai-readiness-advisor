@@ -18,3 +18,7 @@ export const bandIsMature = (label: string): boolean => bands.find((b) => b.labe
 export const compensationText = (id: string): string => compensationBands.find((b) => b.id === id)?.interpretation ?? '';
 export const gateEffectText = (id: GateId): string => gates.find((g) => g.id === id)?.effectText ?? '';
 export const categoryLabel = (c: UseCaseCategory): string => useCaseCategoryLabels[c];
+
+/** v1.4 dimension cards, page and PDF: what an empty strengths or gaps list says. */
+export const NO_STRENGTHS = 'No answers at the top option';
+export const NO_GAPS = 'No gaps below the top option';

@@ -120,7 +120,7 @@ export const FLAT_SENSITIVITY_MAX_DELTA = 2;
 /** Dispersion flag threshold: σ above this is "unbalanced readiness". */
 export const DISPERSION_SIGMA_THRESHOLD = 20;
 
-/** The "adequate" target each dimension is raised to for marginal sensitivity. */
+/** 75/100 = 15 of 20 points, the Level 4 points threshold: the score the Level 4 fix plan raises a dimension to (v1.4). */
 export const SENSITIVITY_TARGET = 75;
 
 /**

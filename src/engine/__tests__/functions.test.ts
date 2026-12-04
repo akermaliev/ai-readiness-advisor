@@ -11,7 +11,7 @@ import {
   computeGeometric, computeSensitivity, normalizeDimension, rawDimensionScores,
 } from '../scores';
 import { resolveWeights } from '../weights';
-import { answers, maxAnswersExcept, scores } from './helpers';
+import { ALL_FIVES, answers, maxAnswersExcept, scores } from './helpers';
 
 const TECH = resolveWeights('tech-saas', '50-250');        // 18 23 14 9 14 14 8
 const HEALTH = resolveWeights('healthcare', '50-250');     // 23 13 9 27 9 9 10
@@ -94,30 +94,45 @@ describe('computeBottleneck (largest weighted shortfall)', () => {
   });
 });
 
-describe('computeSensitivity', () => {
-  it('tech, D2 = 25: raising D2 to 75 gives (75^0.23 - 25^0.23) x 100^0.77 = 20.76; others are already >= 75', () => {
-    const s = computeSensitivity(scores(100, 25, 100, 100, 100, 100, 100), TECH);
+describe('computeSensitivity (v1.4: gain from the Level 4 fix plan)', () => {
+  const sens = (a: ReturnType<typeof answers>, w: typeof TECH) => {
+    const raw = rawDimensionScores(a);
+    const d = scores(...(['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] as const).map((id) => normalizeDimension(raw[id])) as [number, number, number, number, number, number, number]);
+    return computeSensitivity(d, w, a);
+  };
+  it('tech, D2 = 1,2,0,2 (25): the fix plan lands on 75, gain (75^0.23 - 25^0.23) x 100^0.77 = 20.76; the rest are Level 5', () => {
+    // Q2.1 1->3 and Q2.3 0->3 (minimum 2), then Q2.1 3->5, Q2.2 2->4, Q2.2 4->5: 5,5,3,2 = 15/20.
+    const s = sens(answers({ D1: ALL_FIVES, D2: [1, 2, 0, 2], D3: ALL_FIVES, D4: ALL_FIVES, D5: ALL_FIVES, D6: ALL_FIVES, D7: ALL_FIVES }), TECH);
     expect(s[0]?.dimensionId).toBe('D2');
     expect(s[0]?.delta).toBeCloseTo(75 ** 0.23 * 100 ** 0.77 - 25 ** 0.23 * 100 ** 0.77, 10);
     // Zero-delta dimensions ranked by descending weight (18, 14, 14, 14, 9, 8), then D-order.
     expect(s.map((x) => x.dimensionId)).toEqual(['D2', 'D1', 'D3', 'D5', 'D6', 'D4', 'D7']);
     expect(s.slice(1).every((x) => x.delta === 0)).toBe(true);
   });
-  it('never lowers a dimension: d = 90 has delta exactly 0, never negative', () => {
-    const s = computeSensitivity(scores(90, 90, 90, 90, 90, 90, 90), TECH);
+  it('a dimension at Level 4 has delta exactly 0, never negative', () => {
+    // D1 = 5,5,4,3: 17/20 (85), every answer >= 2, so Level 4.
+    const s = sens(answers({ D1: [5, 5, 4, 3], D2: ALL_FIVES, D3: ALL_FIVES, D4: ALL_FIVES, D5: ALL_FIVES, D6: ALL_FIVES, D7: ALL_FIVES }), TECH);
     expect(s.every((x) => x.delta === 0)).toBe(true);
   });
-  it('can disagree with the bottleneck, by design (spec ruling 1)', () => {
-    // Financial, D1 = 16, D4 = 46: identical weighted shortfall (15.12 each), but under the
-    // geometric headline the weak, lightly weighted D1 is the far better move.
-    const d = scores(16, 100, 100, 46, 100, 100, 100);
-    const base = 16 ** 0.18 * 46 ** 0.28 * 100 ** 0.54;
-    const s = computeSensitivity(d, FIN);
+  it('a dimension at 75 that one answer caps below Level 4 is a candidate: 5,5,5,0 -> 5,5,5,3 (90)', () => {
+    // 15/20 is Level 4 by points, but Q1.4 = 0 caps it at Level 2. The plan raises Q1.4 to 3,
+    // its first option at or above 2, which lands on 18/20 = 90.
+    const s = sens(answers({ D1: [5, 5, 5, 0], D2: ALL_FIVES, D3: ALL_FIVES, D4: ALL_FIVES, D5: ALL_FIVES, D6: ALL_FIVES, D7: ALL_FIVES }), TECH);
     expect(s[0]?.dimensionId).toBe('D1');
-    expect(s[0]?.delta).toBeCloseTo(75 ** 0.18 * 46 ** 0.28 * 100 ** 0.54 - base, 10);  // ~16.4
+    expect(s[0]?.delta).toBeCloseTo(90 ** 0.18 * 100 ** 0.82 - 75 ** 0.18 * 100 ** 0.82, 10);
+    expect(s.slice(1).every((x) => x.delta === 0)).toBe(true);
+  });
+  it('can disagree with the bottleneck, by design (spec ruling 1)', () => {
+    // Financial, D1 = 2,2,2,0 (30) and D4 = 3,4,2,2 (55): identical weighted shortfall (12.6
+    // each, so the bottleneck tie-break picks the heavier D4), but under the geometric headline
+    // the weak, lightly weighted D1 is the better move. Both fix plans land on 75.
+    const s = sens(answers({ D1: [2, 2, 2, 0], D2: ALL_FIVES, D3: ALL_FIVES, D4: [3, 4, 2, 2], D5: ALL_FIVES, D6: ALL_FIVES, D7: ALL_FIVES }), FIN);
+    const base = 30 ** 0.18 * 55 ** 0.28 * 100 ** 0.54;
+    expect(s[0]?.dimensionId).toBe('D1');
+    expect(s[0]?.delta).toBeCloseTo(75 ** 0.18 * 55 ** 0.28 * 100 ** 0.54 - base, 10);  // ~6.6
     expect(s[1]?.dimensionId).toBe('D4');
-    expect(s[1]?.delta).toBeCloseTo(16 ** 0.18 * 75 ** 0.28 * 100 ** 0.54 - base, 10);  // ~7.5
-    expect(computeBottleneck(d, FIN).dimensionId).toBe('D4');
+    expect(s[1]?.delta).toBeCloseTo(30 ** 0.18 * 75 ** 0.28 * 100 ** 0.54 - base, 10);  // ~3.4
+    expect(computeBottleneck(scores(30, 100, 100, 55, 100, 100, 100), FIN).dimensionId).toBe('D4');
   });
 });
 

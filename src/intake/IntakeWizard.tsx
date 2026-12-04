@@ -12,9 +12,9 @@ import { ProblemStep } from './ProblemStep';
 import { ProfileStep } from './ProfileStep';
 
 type StepId = 'profile' | DimensionId | 'problem';
-const STEPS: readonly StepId[] = ['profile', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'problem'];
-/** Rubric-side screens (profile + six dimensions) are counted; the intent screen is not. */
-const READINESS_STEP_COUNT = 7;
+const STEPS: readonly StepId[] = ['profile', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'problem'];
+/** Rubric-side screens (profile + seven dimensions) are counted; the intent screen is not. */
+const READINESS_STEP_COUNT = 8;
 
 export function IntakeWizard({ onSubmit }: { onSubmit: (readiness: ReadinessInput, problem: ProblemStatement) => void }) {
   const [readiness, setReadiness] = useState<ReadinessDraft>(EMPTY_READINESS);

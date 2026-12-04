@@ -4,7 +4,10 @@
  */
 
 /** Keep in step with package.json (asserted by a unit test). */
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
+
+/** The scoring methodology the report follows, shown in the report and the PDF (v1.4: seven dimensions, maturity levels). */
+export const METHODOLOGY_VERSION = '1.4';
 
 /** Public source repository, linked from the footer. */
 export const REPO_URL = 'https://github.com/akermaliev/ai-readiness-advisor';

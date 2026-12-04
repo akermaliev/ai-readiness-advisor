@@ -12,7 +12,7 @@
  *     case, quotes, spacing and trailing punctuation; roadmap titles are mapped to the exact one;
  *   - the prerequisite names the fix-first dimension, or is null when there is none (Fix 1);
  *     when the fix-first ranking is flat it is optional, and if present names a dimension
- *     below adequate (v1.3);
+ *     below Level 4 (v1.3; v1.4: Level 4, was 75/100);
  *   - every question a deferral says it is unlocked by is answered below its top option (v1.3);
  *   - every dimension id in text the reader sees carries its exact name, after or before the
  *     id, any case, "&" or "and" (Fix 1).
@@ -219,15 +219,15 @@ function crossField(r: ModelResponse, contract: ReplyContract): { errors: string
   const required = contract.fixFirstRequired ?? true;
   const prereq = r.roadmap.prerequisite;
   if (fixFirst === null && prereq !== null) {
-    errors.push('roadmap.prerequisite must be null: no dimension is below adequate, so there is nothing to fix first');
+    errors.push('roadmap.prerequisite must be null: there is no dimension to fix first');
   }
   if (fixFirst !== null && required && (prereq === null || !new RegExp(`\\b${fixFirst}\\b`).test(prereq))) {
     errors.push(`roadmap.prerequisite must name the dimension to fix first, written as "${fixFirst} ${NAMES[fixFirst]}"`);
   }
   if (fixFirst !== null && !required && prereq !== null) {
-    const allowed = contract.belowAdequate ?? [fixFirst];
+    const allowed = contract.belowLevel4 ?? [fixFirst];
     if (!allowed.some((id) => new RegExp(`\\b${id}\\b`).test(prereq))) {
-      errors.push(`roadmap.prerequisite must be null or name one dimension below adequate (${allowed.map((id) => `${id} ${NAMES[id]}`).join('; ')})`);
+      errors.push(`roadmap.prerequisite must be null or name one of these dimensions (${allowed.map((id) => `${id} ${NAMES[id]}`).join('; ')})`);
     }
   }
   if (contract.belowTop !== undefined) {

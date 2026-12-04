@@ -15,7 +15,10 @@ describe('computeReadiness — full hand-computed output', () => {
    *   sigma   = deviations 25/7 (x6) and -150/7: sqrt((26250/49) / 7) = 8.75 -> 8.7, range 25
    *   shortfall: only D6 is short: 9 x 25 / 100 = 2.25 -> 2.3
    *   contribution D6 = 6.75 -> 6.8; shares over 97.75
-   *   sensitivity: nothing below 75 -> all 0, ordered by weight 27,23,13,10,9,9,9 then D-order
+   *   sensitivity (v1.4): D6 = 5,5,5,0 is 75 but Q6.4 = 0 caps it at Level 2, so it gets the
+   *     Level 4 fix plan: Q6.4 0 -> 2 (its first option >= 2), D6 = 17/20 = 85,
+   *     100 x 0.85^0.09 = 98.55 -> 99, delta 99 - 97 = 2. The rest are Level 5: 0, ordered by
+   *     weight 27,23,13,10,9,9 then D-order
    *   cross-profile: 100 x 0.75^(w_D6/100): tech (w 14) 96.05 -> 96, others (w 9) -> 97
    *   C4 fires on band Mature even though D6 < 80 (spec ruling 3)
    */
@@ -45,9 +48,9 @@ describe('computeReadiness — full hand-computed output', () => {
     dispersion: { sigma: 8.7, range: 25, unbalanced: false },
     bottleneck: { dimensionId: 'D6', weightedShortfall: 2.3 },
     sensitivity: [
+      { dimensionId: 'D6', delta: 2 },
       { dimensionId: 'D4', delta: 0 }, { dimensionId: 'D1', delta: 0 }, { dimensionId: 'D2', delta: 0 },
       { dimensionId: 'D7', delta: 0 }, { dimensionId: 'D3', delta: 0 }, { dimensionId: 'D5', delta: 0 },
-      { dimensionId: 'D6', delta: 0 },
     ],
     crossProfile: [
       { industry: 'tech-saas', score: 96 },
@@ -138,7 +141,7 @@ describe('computeReadiness — edges', () => {
 
   it('sensitivity deltas add up on screen: headline + delta = the counterfactual headline', () => {
     const out = computeReadiness({ ...zero, rubricAnswers: maxAnswersExcept({ '2.1': 0, '2.2': 0, '2.3': 1, '2.4': 0 }) });
-    // D2 raw 1 -> 5; tech weights. Counterfactual raises D2 to 75: 75^0.23 x 100^0.77 = 93.60 -> 94.
+    // D2 raw 1 -> 5; tech weights. D2's Level 4 fix plan lands on 75: 75^0.23 x 100^0.77 = 93.60 -> 94.
     expect(out.sensitivity[0]).toEqual({ dimensionId: 'D2', delta: 94 - out.scoreGeometric });
   });
 

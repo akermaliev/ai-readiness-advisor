@@ -277,7 +277,7 @@ function RoadmapSteps({ roadmap, pilotDependsOnFixFirst }: { roadmap: RoadmapVie
               </ol>
               <p className="mt-1.5 text-xs text-ink-3 tabular-nums">
                 {path.reachesTarget
-                  ? `Together: ${dimensionLabel(path.dimensionId)} from ${path.dimensionBefore} to ${path.steps[path.steps.length - 1]?.dimensionAfter ?? path.dimensionBefore}, headline from ${path.headlineBefore} to ${path.steps[path.steps.length - 1]?.headlineAfter ?? path.headlineBefore}. Each change raises one answer as little as possible; other routes exist.`
+                  ? `Together: ${dimensionLabel(path.dimensionId)} from ${path.dimensionBefore} to ${path.steps[path.steps.length - 1]?.dimensionAfter ?? path.dimensionBefore} (Level ${path.levelBefore} to Level ${path.levelAfter}), headline from ${path.headlineBefore} to ${path.steps[path.steps.length - 1]?.headlineAfter ?? path.headlineBefore}. Each change raises one answer as little as possible; other routes exist.`
                   : `Even with every answer in ${dimensionLabel(path.dimensionId)} at its top option, it stays below ${path.target}.`}
               </p>
             </div>

@@ -1,16 +1,21 @@
 import { DISPERSION_SIGMA_THRESHOLD, FLAT_SENSITIVITY_MAX_DELTA, SENSITIVITY_TARGET } from '../data/bands';
 import type { ScoringOutput } from '../data/types';
+import { questionMinimum, IMPROVEMENT_TARGET_LEVEL, type MaturityAssessment } from '../engine';
 import { Callout, Section, StatusLabel } from '../ui/primitives';
 import { dimensionName } from './lookups';
 
-/** Section 3 — dispersion, largest weighted shortfall, and the "fix this first" ranking. */
-export function Diagnostics({ output }: { output: ScoringOutput }) {
+/**
+ * Section 4 — dispersion, largest weighted shortfall, and the "fix this first" ranking.
+ * v1.4: each move is a dimension's Level 4 fix plan (the gain the engine's sensitivity ranking holds).
+ */
+export function Diagnostics({ output, maturity }: { output: ScoringOutput; maturity: MaturityAssessment }) {
+  const allAtLevel4 = maturity.dimensions.every((m) => m.level >= IMPROVEMENT_TARGET_LEVEL);
   const { dispersion, bottleneck } = output;
   const moves = output.sensitivity.filter((s) => s.delta > 0);
   // Issue 2: when every move is small, the order is decided by rounding; say so.
   const flat = moves.length > 1 && moves.every((s) => s.delta <= FLAT_SENSITIVITY_MAX_DELTA);
   return (
-    <Section index={3} title="Diagnostics">
+    <Section index={4} title="Diagnostics">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border border-line p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-ink-3">Shape</p>
@@ -37,11 +42,12 @@ export function Diagnostics({ output }: { output: ScoringOutput }) {
       <div className="mt-5">
         <h3 className="text-sm font-semibold text-ink">Fix this first</h3>
         <p className="mt-1 text-sm text-ink-2">
-          What bringing each dimension up to "adequate" ({SENSITIVITY_TARGET}/100) would do to your headline score,
-          largest effect first.
+          What bringing each dimension below Level 4 up to it would do to your headline score, largest effect first.
+          Each move is that dimension&rsquo;s fix plan: every answer raised to at least {questionMinimum(IMPROVEMENT_TARGET_LEVEL)},
+          then the fewest further steps to {SENSITIVITY_TARGET}/100.
         </p>
         {moves.length === 0 ? (
-          <div className="mt-3"><Callout tone="good" title={`Every dimension is already at or above ${SENSITIVITY_TARGET}`} /></div>
+          <div className="mt-3"><Callout tone="good" title={allAtLevel4 ? 'Every dimension is already at Level 4 or above' : 'No fix plan moves the headline by a whole point'} /></div>
         ) : (
           <ol className="mt-3 space-y-2" data-testid="sensitivity-list">
             {moves.map((s, i) => (

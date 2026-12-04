@@ -378,7 +378,7 @@ export interface BottleneckResult {
 
 export interface SensitivityEntry {
   readonly dimensionId: DimensionId;
-  /** `S_geom(d_i → 75) − S_geom`. */
+  /** v1.4: the headline after the dimension's Level 4 fix plan minus the headline now (integers); 0 at Level 4 or above. */
   readonly delta: number;
 }
 

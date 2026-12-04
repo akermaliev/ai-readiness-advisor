@@ -96,7 +96,7 @@ describe('v1.3 — reply contract', () => {
     expect(blank.ok && blank.value.roadmap.pilotFirst.goalNote).toBeNull();
   });
 
-  it('flat ranking (strong bank): the prerequisite is optional, may name any dimension below adequate, and the pilot is never flagged', () => {
+  it('flat ranking (strong bank): the prerequisite is optional, may name any dimension below Level 4, and the pilot is never flagged', () => {
     expect(isFlatSensitivity(STRONG)).toBe(true);
     const p = buildRecommendationPrompt(STRONG, NO_NUDGE, STRONG_IN);
     expect(p.fixFirstRequired).toBe(false);
@@ -107,7 +107,7 @@ describe('v1.3 — reply contract', () => {
     const names: Record<string, string> = { D1: 'Data maturity & accessibility', D2: 'Integration architecture', D3: 'Process definition', D4: 'Governance & compliance', D5: 'Talent & capacity', D6: 'Strategy & sponsorship', D7: 'Culture & change readiness' };
     expect(parseModelReply(JSON.stringify(reply(`Optional: ${below?.id} ${names[below?.id ?? '']}.`)), p).ok).toBe(true);
     const wrong = parseModelReply(JSON.stringify(reply(`Optional: ${above?.id} ${names[above?.id ?? '']}.`)), p);
-    expect(!wrong.ok && wrong.errors.join('\n')).toMatch(/must be null or name one dimension below adequate/);
+    expect(!wrong.ok && wrong.errors.join('\n')).toMatch(/must be null or name one of these dimensions/);
     const v = applyGateVerification({ ...reply(null), useCases: [uc('Planning knowledge assistant', p.fixFirst ?? 'D2'), uc('Forecast drafting', 'D1')] }, STRONG, null);
     expect(v.pilotDependsOnFixFirst).toBeNull();
   });
@@ -190,5 +190,21 @@ describe('v1.3 — PDF text', () => {
     expect(hasUnprintable('Café Münster')).toBe(false);
     expect(hasUnprintable('Who? Inc.')).toBe(false);
     expect(pdfText('Who? Inc.')).toBe('Who? Inc.');
+  });
+});
+
+describe('v1.4 — fix-first candidates in the prompt, without maturity levels', () => {
+  it('the flat case lists every dimension with a fix plan, a capped one at 75+ included; no level language reaches the model', () => {
+    // Strong bank with D3 answered 5,5,5,0: 75/100 but capped at Level 2 by Q3.4.
+    const capped: ReadinessInput = { ...STRONG_IN, rubricAnswers: { ...STRONG_IN.rubricAnswers, '3.1': 5, '3.2': 5, '3.3': 5, '3.4': 0 } };
+    for (const input of [...calibrationPersonas.map((p) => p.input), capped]) {
+      const out = computeReadiness(input);
+      const p = buildRecommendationPrompt(out, NO_NUDGE, input);
+      expect(`${p.system}\n${p.user}`).not.toMatch(/\bLevel \d|maturity level/i);
+      const wrong = parseModelReply(JSON.stringify(reply('Optional: D9 Nothing.')), p);
+      if (!wrong.ok) expect(wrong.errors.join('\n')).not.toMatch(/\bLevel \d/);
+    }
+    const p = buildRecommendationPrompt(computeReadiness(capped), NO_NUDGE, capped);
+    expect(p.belowLevel4).toContain('D3');
   });
 });

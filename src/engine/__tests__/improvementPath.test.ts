@@ -3,7 +3,7 @@ import { SENSITIVITY_TARGET } from '../../data/bands';
 import { calibrationPersonas } from '../../data/calibrationPersonas';
 import { questionsByDimension } from '../../data/questionBank';
 import type { ReadinessInput } from '../../data/types';
-import { computeReadiness, improvementPath } from '..';
+import { computeReadiness, dimensionMaturity, fixPlanAnswers, improvementPath, isFixPlanCandidate } from '..';
 
 const persona = (id: string): ReadinessInput => {
   const p = calibrationPersonas.find((x) => x.id === id);
@@ -12,7 +12,7 @@ const persona = (id: string): ReadinessInput => {
 };
 
 describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
-  it('for every persona and every dimension below adequate: reaches Level 4, only through that dimension, with engine numbers', () => {
+  it('for every persona and every dimension below adequate (75): reaches Level 4, only through that dimension, with engine numbers', () => {
     for (const p of calibrationPersonas) {
       const start = computeReadiness(p.input);
       for (const d of start.dimensions.filter((x) => x.normalized < SENSITIVITY_TARGET)) {
@@ -59,6 +59,25 @@ describe('v1.3 improvementPath — the prerequisite as answer changes', () => {
     expect(q12[0]?.toLabel).toBe('Yes, documented and enforced');
     // Leaving "no single source of truth" clears the entity-resolution gates.
     expect(q12[0]?.gatesCleared).toEqual(expect.arrayContaining(['G-U2', 'G-R2']));
+  });
+
+  it('v1.4: the fix-first gain comes from the fix plan: path end = headline + delta, for every persona and every dimension below Level 4', () => {
+    const median = persona('median');
+    const capped = { ...median, rubricAnswers: { ...median.rubricAnswers, '1.1': 5, '1.2': 5, '1.3': 5, '1.4': 0 } } as const;
+    for (const input of [...calibrationPersonas.map((p) => p.input), capped]) {
+      const out = computeReadiness(input);
+      for (const s of out.sensitivity) {
+        const candidate = dimensionMaturity(input.rubricAnswers, s.dimensionId).level < 4;
+        expect(isFixPlanCandidate(input.rubricAnswers, s.dimensionId)).toBe(candidate);
+        if (!candidate) { expect(s.delta).toBe(0); continue; }
+        const path = improvementPath(input, s.dimensionId);
+        expect(path.steps.at(-1)?.headlineAfter ?? out.scoreGeometric).toBe(out.scoreGeometric + s.delta);
+      }
+    }
+    // The capped D1 (5,5,5,0 = 75) now ranks: Q1.4 0 -> 3 lands on 90.
+    const d1 = computeReadiness(capped).sensitivity.find((s) => s.dimensionId === 'D1');
+    expect(d1?.delta).toBeGreaterThan(0);
+    expect(fixPlanAnswers(capped.rubricAnswers, 'D1').sequence).toEqual(['1.4']);
   });
 
   it('a dimension already at adequate needs no steps', () => {

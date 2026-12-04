@@ -4,27 +4,29 @@ import { Callout, Section } from '../ui/primitives';
 import { bandFraming, bandIsMature, compensationText, dimensionLabel, industryLabel, industryRationale, sizeLabel } from './lookups';
 
 /**
- * Section 1 — band + composite: geometric headline, arithmetic beside it, gap note when
+ * Section 3 — band + composite: geometric headline, arithmetic beside it, gap note when
  * ≥ 5 (spec ruling 5), and a floor note when any dimension scores 0 (spec ruling 1).
+ * v1.4: visually secondary to the maturity profile and dimension cards above it. The largest
+ * weighted shortfall is stated once, in Diagnostics.
  */
 export function Headline({ output }: { output: ScoringOutput }) {
   const zeroed = output.dimensions.filter((d) => d.normalized === 0);
   return (
-    <Section index={1} title="Readiness band and score">
+    <Section index={3} title="Readiness band and score">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <p className="text-3xl font-semibold text-ink">{output.band.label}</p>
+        <p className="text-xl font-semibold text-ink">{output.band.label}</p>
         <p className="text-sm text-ink-3">band range {output.band.lower}–{output.band.upper}</p>
       </div>
       <p className="mt-1 text-sm text-ink-2">{bandFraming(output.band.label)}</p>
 
-      <div className="mt-6 flex flex-wrap items-end gap-x-10 gap-y-4">
+      <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3">
         <div>
-          <p className="text-6xl font-semibold leading-none text-ink" data-testid="score-geometric">{output.scoreGeometric}</p>
-          <p className="mt-2 text-sm text-ink-2">Headline score · weighted geometric mean</p>
+          <p className="text-3xl font-semibold leading-none text-ink" data-testid="score-geometric">{output.scoreGeometric}</p>
+          <p className="mt-1.5 text-xs text-ink-2">Headline score · weighted geometric mean</p>
         </div>
         <div>
-          <p className="text-3xl font-medium leading-none text-ink-2" data-testid="score-arithmetic">{output.scoreArithmetic}</p>
-          <p className="mt-2 text-sm text-ink-2">Weighted average, for comparison</p>
+          <p className="text-xl font-medium leading-none text-ink-2" data-testid="score-arithmetic">{output.scoreArithmetic}</p>
+          <p className="mt-1.5 text-xs text-ink-2">Weighted average, for comparison</p>
           <p className="mt-0.5 text-xs text-ink-3" data-testid="compensation-gap">
             Gap {output.compensationGap} {output.compensationGap === 1 ? 'point' : 'points'} · {output.compensationBand}
           </p>

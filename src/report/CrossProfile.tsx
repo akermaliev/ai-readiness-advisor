@@ -2,14 +2,14 @@ import type { ScoringOutput } from '../data/types';
 import { Section } from '../ui/primitives';
 import { industryLabel, sizeLabel } from './lookups';
 
-/** Section 6 — cross-profile sensitivity: how much the weights, our own estimates, move the result. */
+/** Section 7 — cross-profile sensitivity: how much the weights, our own estimates, move the result. */
 export function CrossProfile({ output }: { output: ScoringOutput }) {
   const scores = output.crossProfile.map((c) => c.score);
   const min = Math.min(...scores);
   const max = Math.max(...scores);
   const applied = output.crossProfile.find((c) => c.industry === output.industry);
   return (
-    <Section index={6} title="How much the weights matter">
+    <Section index={7} title="How much the weights matter">
       <p className="text-sm text-ink" data-testid="cross-profile-line">
         {min === max
           ? `Your answers score ${min} under every industry profile.`

@@ -1,11 +1,11 @@
 import type { ScoringOutput } from '../data/types';
 import { Section, StatusLabel } from '../ui/primitives';
 
-/** Section 5 — shown only when a consistency check tripped. Flags never change the score. */
+/** Section 6 — shown only when a consistency check tripped. Flags never change the score. */
 export function ConfidenceBanner({ output }: { output: ScoringOutput }) {
   if (output.confidenceFlags.length === 0) return null;
   return (
-    <Section index={5} title="Low-confidence input">
+    <Section index={6} title="Low-confidence input">
       <StatusLabel tone="warning">Some answers don't fit together</StatusLabel>
       <ul className="mt-3 space-y-1.5 text-sm text-ink" data-testid="confidence-flags">
         {output.confidenceFlags.map((f) => (

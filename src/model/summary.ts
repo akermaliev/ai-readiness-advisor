@@ -6,7 +6,7 @@
  * they sat under a correct report. Both the live path and the fallback now show this summary
  * instead; every number in it is read from ScoringOutput (or is a named methodology constant).
  */
-import { FLAT_SENSITIVITY_MAX_DELTA, IMBALANCE_NOTE_THRESHOLD, SENSITIVITY_TARGET } from '../data/bands';
+import { FLAT_SENSITIVITY_MAX_DELTA, IMBALANCE_NOTE_THRESHOLD } from '../data/bands';
 import type { DimensionId, DimensionScore, ScoringOutput } from '../data/types';
 import { dimensionLabel } from '../report/lookups';
 
@@ -14,8 +14,9 @@ const DIMENSION_ORDER: readonly DimensionId[] = ['D1', 'D2', 'D3', 'D4', 'D5', '
 
 /**
  * The dimension to fix first: the first entry in the sensitivity ranking with Δ > 0, i.e. the
- * top row of the report's "Fix this first" list. Null when every dimension is at or above
- * adequate (75), in which case the roadmap has no prerequisite.
+ * top row of the report's "Fix this first" list. v1.4: the ranking is by each dimension's Level
+ * 4 fix plan, so this is null when every dimension is at Level 4 or above (or no plan moves the
+ * headline by a whole point), in which case the roadmap has no prerequisite.
  */
 export function fixFirstDimension(output: ScoringOutput): DimensionId | null {
   return output.sensitivity.find((s) => s.delta > 0)?.dimensionId ?? null;
@@ -57,8 +58,8 @@ export function deterministicSummary(output: ScoringOutput): DeterministicSummar
 
   const fix = output.sensitivity.find((s) => s.delta > 0);
   const fixFirst = fix === undefined
-    ? `Every dimension is at or above adequate (${SENSITIVITY_TARGET}), so no move is flagged to fix first.`
-    : `The top fix-first move is raising ${dimensionLabel(fix.dimensionId)} to adequate (${SENSITIVITY_TARGET}), which would move the headline from ${output.scoreGeometric} to ${output.scoreGeometric + fix.delta}.`;
+    ? 'No dimension below Level 4 would move the headline, so no move is flagged to fix first.'
+    : `The top fix-first move is bringing ${dimensionLabel(fix.dimensionId)} to Level 4, which would move the headline from ${output.scoreGeometric} to ${output.scoreGeometric + fix.delta}.`;
 
   return {
     sentences: [headline, ...(contributor === null ? [] : [contributor]), shortfall, fixFirst],

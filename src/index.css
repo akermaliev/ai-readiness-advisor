@@ -17,6 +17,8 @@
   --intent-line: #eed9bb;
   --good: #0ca30c;
   --warning: #fab219;
+  /* v1.4 chart: capped-dimension marker; darker than --warning so a thin ring reaches 3:1 on the light panel. */
+  --warning-strong: #b26b00;
   --serious: #ec835a;
   --critical: #d03b3b;
 }
@@ -35,6 +37,7 @@
     --accent-track: #184f95;
     --intent: #221c14;
     --intent-line: #4a3a22;
+    --warning-strong: #fab219;
   }
 }
 
@@ -53,6 +56,7 @@
   --color-intent-line: var(--intent-line);
   --color-good: var(--good);
   --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
   --color-serious: var(--serious);
   --color-critical: var(--critical);
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

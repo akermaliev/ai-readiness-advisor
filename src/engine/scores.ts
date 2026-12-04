@@ -7,12 +7,13 @@
  * output fields with a threshold attached (dispersion, bottleneck) round themselves,
  * so the threshold is applied to the same number the report shows.
  */
-import { DISPERSION_SIGMA_THRESHOLD, GEOMETRIC_FLOOR, SENSITIVITY_TARGET } from '../data/bands';
+import { DISPERSION_SIGMA_THRESHOLD, GEOMETRIC_FLOOR } from '../data/bands';
 import { MAX_DIMENSION_RAW, questionsByDimension } from '../data/questionBank';
 import type {
   BottleneckResult, DimensionId, DispersionResult, IndustryId, ResolvedWeights, RubricAnswers, SizeBand,
 } from '../data/types';
 import { compareByWeightThenOrder, DIMENSION_IDS, mapDimensions, type DimensionScores } from './dimensions';
+import { fixPlanAnswers, isFixPlanCandidate } from './fixPlan';
 import { round } from './rounding';
 import { INDUSTRY_IDS, resolveWeights } from './weights';
 
@@ -91,26 +92,31 @@ export function computeBottleneck(d: DimensionScores, w: ResolvedWeights): Bottl
 
 export interface SensitivityCounterfactual {
   readonly dimensionId: DimensionId;
-  /** Exact `S_geom(d_i → max(d_i, 75)) − S_geom`. */
+  /** Exact `S_geom(after the dimension's Level 4 fix plan) − S_geom`; 0 for a dimension at Level 4 or above. */
   readonly delta: number;
   /** Exact counterfactual `S_geom`. */
   readonly counterfactual: number;
 }
 
 /**
- * §5 (spec ruling 4) — marginal sensitivity. Each dimension is RAISED to 75
- * (`max(d_i, 75)`); a dimension already at or above 75 has Δ = 0 and can never appear
- * with a negative delta. Ranked by exact Δ descending, ties by weight then D-order.
- * This ranking owns "fix this first".
+ * §5 (spec ruling 4, amended in v1.4) — marginal sensitivity on the Level 4 fix plan.
+ * Candidates are the dimensions below Level 4 after the minimum check, including one at 75 or
+ * more that a single answer caps below Level 4. For each, its answers are replaced by the fix
+ * plan's (fixPlanAnswers: the same moves the improvement path shows) and the headline is
+ * recomputed from the dimension scores; Δ = that headline − the headline now. A dimension at
+ * Level 4 or above has Δ = 0, and no Δ is negative (the plan only raises answers). Ranked by
+ * exact Δ descending, ties by weight then D-order. This ranking owns "fix this first".
+ * It does not call computeReadiness, which calls it.
  */
 export function computeSensitivity(
-  d: DimensionScores, w: ResolvedWeights,
+  d: DimensionScores, w: ResolvedWeights, answers: RubricAnswers,
 ): readonly SensitivityCounterfactual[] {
   const base = computeGeometric(d, w);
   const tiebreak = compareByWeightThenOrder(w);
   return DIMENSION_IDS.map((id): SensitivityCounterfactual => {
-    if (d[id] >= SENSITIVITY_TARGET) return { dimensionId: id, delta: 0, counterfactual: base };
-    const counterfactual = computeGeometric({ ...d, [id]: SENSITIVITY_TARGET }, w);
+    if (!isFixPlanCandidate(answers, id)) return { dimensionId: id, delta: 0, counterfactual: base };
+    const raised = normalizeDimension(rawDimensionScores(fixPlanAnswers(answers, id).answers)[id]);
+    const counterfactual = computeGeometric({ ...d, [id]: raised }, w);
     return { dimensionId: id, delta: counterfactual - base, counterfactual };
   }).sort((a, b) => b.delta - a.delta || tiebreak(a.dimensionId, b.dimensionId));
 }

@@ -9,11 +9,10 @@
  *
  * Only numbers from the engine appear here; the model's text is shown as written.
  */
-import { SENSITIVITY_TARGET } from '../data/bands';
 import { dimensionLabel } from '../report/lookups';
 import { questionBank } from '../data/questionBank';
 import type { DimensionId, QuestionId, ReadinessInput, ScoringOutput } from '../data/types';
-import { improvementPath, type ImprovementPath } from '../engine';
+import { improvementPath, isFixPlanCandidate, type ImprovementPath } from '../engine';
 import type { VerifiedRecommendations } from './gateVerification';
 import { fixFirstDimension, isFlatSensitivity } from './summary';
 
@@ -50,7 +49,7 @@ export interface RoadmapView {
   readonly step3: readonly RoadmapStep3[];
 }
 
-const NO_GAP = `Every dimension is at or above adequate (${SENSITIVITY_TARGET}), so there is no gap to close first.`;
+const NO_GAP = 'No dimension below Level 4 would move the headline, so there is no gap to close first.';
 const FLAT = 'No dimension is a clear priority (every fix-first move is worth 2 points or less), so nothing has to be closed before the pilot.';
 
 function currentLabel(input: ReadinessInput, id: QuestionId): UnlockAnswer | null {
@@ -68,7 +67,7 @@ export function buildRoadmapView(result: VerifiedRecommendations, output: Scorin
   if (roadmap.prerequisite === null) {
     step1 = { kind: 'none', title: 'Nothing to close first', text: null, dimension: null, path: null, note: fixFirst === null ? NO_GAP : flat ? FLAT : null };
   } else if (flat) {
-    const below = output.dimensions.filter((d) => d.normalized < SENSITIVITY_TARGET).map((d) => d.id);
+    const below = output.dimensions.filter((d) => isFixPlanCandidate(input.rubricAnswers, d.id)).map((d) => d.id);
     const named = below.find((id) => new RegExp(`\\b${id}\\b`).test(roadmap.prerequisite ?? '')) ?? null;
     // A prerequisite that is only the dimension's name adds nothing the heading doesn't say (first live run, strong preset).
     const bare = named !== null && roadmap.prerequisite.replace(new RegExp(`\\b${named}\\b`), '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase()

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { ScoringOutput } from '../data/types';
+import type { ReadinessInput, ScoringOutput } from '../data/types';
 import { Button } from '../ui/primitives';
 import { hasUnprintable } from './pdfText';
 import type { PdfRecommendations } from './reportPdf';
@@ -13,7 +13,7 @@ export function preloadPdf(): void {
  * v1.2 C2 — "Download PDF". The company name is optional, held in this component's memory,
  * and used only in the PDF's title and file name: it never reaches the score or the prompt.
  */
-export function SaveReport({ output, recommendations }: { output: ScoringOutput; recommendations: PdfRecommendations | null }) {
+export function SaveReport({ output, input, recommendations }: { output: ScoringOutput; input: ReadinessInput; recommendations: PdfRecommendations | null }) {
   const [company, setCompany] = useState('');
   const [status, setStatus] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; name: string } | { kind: 'error'; stage: 'load' | 'build' }>({ kind: 'idle' });
   const inputId = useId();
@@ -29,7 +29,7 @@ export function SaveReport({ output, recommendations }: { output: ScoringOutput;
       return;
     }
     try {
-      const name = mod.downloadReportPdf({ output, companyName: company.trim() === '' ? null : company.trim(), date: new Date(), recommendations });
+      const name = mod.downloadReportPdf({ output, input, companyName: company.trim() === '' ? null : company.trim(), date: new Date(), recommendations });
       setStatus({ kind: 'done', name });
     } catch {
       setStatus({ kind: 'error', stage: 'build' });

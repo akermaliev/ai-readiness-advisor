@@ -8,14 +8,14 @@ const STATUS: Readonly<Record<Exclude<GateResult['status'], 'passed'>, { tone: T
   warned: { tone: 'warning', label: 'Warning', rank: 2 },
 };
 
-/** Section 4 — gate results. Blocked and warned items are shown with what would clear them, never hidden. */
+/** Section 5 — gate results. Blocked and warned items are shown with what would clear them, never hidden. */
 export function GateResults({ output }: { output: ScoringOutput }) {
   const active = output.gates
     .flatMap((g) => (g.status === 'passed' ? [] : [{ g, meta: STATUS[g.status] }]))
     .sort((a, b) => a.meta.rank - b.meta.rank);
   const passed = output.gates.filter((g) => g.status === 'passed');
   return (
-    <Section index={4} title="Gates">
+    <Section index={5} title="Gates">
       <p className="mb-4 text-sm text-ink-2">
         Gates are hard rules, checked independently of the score. A high score can still have blocked use cases.
       </p>

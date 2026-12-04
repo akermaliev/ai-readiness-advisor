@@ -16,6 +16,7 @@ import { BACK_OFFICE_NUDGE_FUNCTIONS } from '../data/problemStatementOptions';
 import { dimensions, impactAssessmentQuestion, questionBank, questionsByDimension } from '../data/questionBank';
 import type { BackOfficeFixture, DimensionId, ProblemStatement, QuestionId, ReadinessInput, ScoringOutput } from '../data/types';
 import { useCaseCategoryDefinitions, useCaseCategoryLabels } from '../data/useCaseCategories';
+import { isFixPlanCandidate } from '../engine/fixPlan';
 import { isTopAnswer } from '../engine/maturity';
 import { dimensionLabel } from '../report/lookups';
 import { fixFirstDimension, isFlatSensitivity } from './summary';
@@ -29,16 +30,16 @@ export type SelectedAnswers = Pick<ReadinessInput, 'rubricAnswers' | 'impactAsse
 /** Everything the validator needs to check a reply against this prompt. */
 export interface ReplyContract {
   readonly range: UseCaseRange;
-  /** The dimension the prerequisite must name, or null when none is below adequate. */
+  /** The dimension the prerequisite must name, or null when there is none to fix first. */
   readonly fixFirst: DimensionId | null;
   /**
    * v1.3: false when the fix-first ranking is flat (every move ≤ 2 points). The report then says
    * no dimension is a clear priority, so the prerequisite is optional: null, or any dimension
-   * below adequate. Optional fields default to the v1.2 behaviour (required).
+   * below Level 4. Optional fields default to the v1.2 behaviour (required).
    */
   readonly fixFirstRequired?: boolean;
-  /** v1.3: dimensions below adequate, any of which an optional prerequisite may name. */
-  readonly belowAdequate?: readonly DimensionId[];
+  /** v1.3: dimensions below Level 4 (v1.4; was below 75/100), any of which an optional prerequisite may name. */
+  readonly belowLevel4?: readonly DimensionId[];
   /** v1.3: questions answered below their top option; only these may unlock a deferral. Absent = not checked. */
   readonly belowTop?: readonly QuestionId[];
   /** Title the pilot may reference besides the model's own use cases (the injected fixture). */
@@ -120,14 +121,14 @@ export function answersBlock(answers: SelectedAnswers): string {
   return `${dims.join('\n')}\nNot scored: ${impactAssessmentQuestion.prompt} Selected: "${ia}"`;
 }
 
-function fixFirstRule(fixFirst: DimensionId | null, flat: boolean, belowAdequate: readonly DimensionId[]): string {
+function fixFirstRule(fixFirst: DimensionId | null, flat: boolean, belowLevel4: readonly DimensionId[]): string {
   if (fixFirst === null) {
-    return `No dimension is below adequate (${SENSITIVITY_TARGET}/100), so there is no dimension to fix first. Set "roadmap.prerequisite" to null.`;
+    return `No dimension's fix plan would move the headline, so there is no dimension to fix first. Set "roadmap.prerequisite" to null.`;
   }
   if (flat) {
     return `No dimension is a clear priority: every move in the assessment's "sensitivity" ranking is worth ${FLAT_SENSITIVITY_MAX_DELTA} headline points or less, so its order comes down to rounding. The report tells the reader exactly this.
 - Do not describe any dimension as the weak link, the bottleneck, a blocker, or the thing to fix first.
-- "roadmap.prerequisite" is optional. Set it to null, or name ONE dimension below adequate (${belowAdequate.map(dimensionLabel).join('; ')}), written as its id plus exact name, as worthwhile groundwork, citing its answers that are below the top option; never present an answer marked "top option" as a gap. Never present it as something that must happen before the pilot.
+- "roadmap.prerequisite" is optional. Set it to null, or name ONE dimension that still has a fix plan (${belowLevel4.map(dimensionLabel).join('; ')}), written as its id plus exact name, as worthwhile groundwork, citing its answers that are below the top option; never present an answer marked "top option" as a gap. Never present it as something that must happen before the pilot.
 - Choose the pilot on its merits. Defer a use case only for a real reason (a gate warning, a sequencing need, or answers below the top option that it relies on).`;
   }
   const label = dimensionLabel(fixFirst);
@@ -144,7 +145,7 @@ export function buildRecommendationPrompt(output: ScoringOutput, problem: Proble
   const fixture = nudge ? backOfficeExamples[output.industry] : null;
   const fixFirst = fixFirstDimension(output);
   const flat = isFlatSensitivity(output);
-  const belowAdequate = output.dimensions.filter((d) => d.normalized < SENSITIVITY_TARGET).map((d) => d.id);
+  const belowLevel4 = output.dimensions.filter((d) => isFixPlanCandidate(answers.rubricAnswers, d.id)).map((d) => d.id);
   const belowTop = questionBank
     .filter((q) => !isTopAnswer(q.id, answers.rubricAnswers[q.id]))
     .map((q) => q.id);
@@ -193,13 +194,13 @@ The readiness assessment was computed deterministically in code before you were 
 How to read the assessment's fields (so you do not misread them):
 - "contribution": points a dimension adds to the weighted average. Large means strong.
 - "bottleneck": the dimension losing the most points of the weighted average ("weightedShortfall"). Descriptive only.
-- "sensitivity": for each dimension, how much the headline would rise if that dimension were raised to adequate (${SENSITIVITY_TARGET}/100). A LARGER delta means a WEAKER dimension. It is never a measure of strength; a dimension at the top of this list is the weak link, not something to build on.
+- "sensitivity": for each dimension, how much the headline would rise under its fix plan: its answers raised just enough that every answer is at least 2 and the dimension reaches ${SENSITIVITY_TARGET}/100. A dimension that already meets both has 0. A LARGER delta means a WEAKER dimension. It is never a measure of strength; a dimension at the top of this list is the weak link, not something to build on.
 
 Dimensions (id, exact name, what it measures):
 ${dimensionBlock()}
 
 Fix-first rule:
-${fixFirstRule(fixFirst, flat, belowAdequate)}
+${fixFirstRule(fixFirst, flat, belowLevel4)}
 
 ${nudgeRules}
 
@@ -232,7 +233,7 @@ ${SCHEMA}`;
 
   return {
     system, user: sections.join('\n\n'), nudge, fixture, range, fixFirst, fixtureTitle: fixture?.title ?? null,
-    fixFirstRequired: !flat, belowAdequate, belowTop,
+    fixFirstRequired: !flat, belowLevel4, belowTop,
   };
 }
 

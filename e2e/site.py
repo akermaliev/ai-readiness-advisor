@@ -5,6 +5,10 @@
 #   C1  landing page, acknowledgement, Terms and Privacy views, refresh, keyboard, 360 px
 #   C2  PDF download: offline, every section, numbers match the page, key absent, lazy-loaded
 #   C3  zero CSP violations across the whole flow; index.html references only same-origin assets
+#   v1.4  the PDF leads with the maturity profile (chart drawn as vectors, no raster image) and
+#         the dimension cards, says "Methodology v1.4", and carries a capped dimension's cap line;
+#         review fixes: the ring and capped legend entries, the empty-list and shortfall wording,
+#         version 1.4.0 and "about 10-15 minutes" on the landing page
 #
 # Run (Node 22.6+ for --experimental-strip-types; pip install playwright pypdf):
 #   npm run build
@@ -77,6 +81,7 @@ with sync_playwright() as p:
     expect(page.get_by_test_id('landing')).to_be_visible()
     start_btn = page.get_by_role('button', name='Start the assessment')
     check('Landing first: what / why / how / privacy shown', page.get_by_text('A free self-assessment that scores').count() == 1 and page.get_by_test_id('how-to').locator('li').count() == 4 and page.get_by_test_id('privacy-line').is_visible())
+    check('Landing: "about 10-15 minutes"', 'It takes about 10-15 minutes' in page.get_by_test_id('how-to').inner_text())
     check('Why-it-exists cites its source, with its limits', 'Read the report' in page.get_by_test_id('landing').inner_text() and 'not a cause' in page.get_by_test_id('landing').inner_text())
     check('Start disabled until the box is checked', start_btn.is_disabled())
     check('No worked examples before acknowledgement', page.get_by_role('button', name='Weak — regional retailer').count() == 0)
@@ -169,9 +174,22 @@ with sync_playwright() as p:
         today = page.evaluate("() => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; }")
         slug = re.sub(r'[^a-z0-9]+', '-', (company or 'Manufacturing & Logistics').lower()).strip('-')
         check(f'{tag}: generated offline, file name {d.suggested_filename}', d.suggested_filename == f'ai-readiness-{slug}-{today}.pdf')
-        last = '6' if has_flags else '5'
-        sections = ['1. Readiness band and score', '2. Where the score comes from', '3. Diagnostics', '4. Gates', f'{last}. How much the weights matter', 'Fix this first']
-        check(f'{tag}: every section present, numbered without gaps (v1.3)', all(s in flat for s in sections) and (has_flags or '6. How much' not in flat))
+        last = '7' if has_flags else '6'
+        sections = ['1. Maturity profile', '2. Dimensions', '3. Readiness band and score', '4. Diagnostics', '5. Gates', f'{last}. How much the weights matter', 'Fix this first']
+        check(f'{tag}: every section present, numbered without gaps (v1.4 order)', all(s in flat for s in sections) and (has_flags or '7. How much' not in flat))
+        check(f'{tag}: maturity profile first, then dimensions, then band and score', 0 <= flat.find('1. Maturity profile') < flat.find('2. Dimensions') < flat.find('3. Readiness band and score'))
+        page_pattern = page.get_by_test_id('pattern-label').inner_text()
+        check(f'{tag}: pattern ({page_pattern}), basis label and methodology version in the PDF', page_pattern in flat and 'Levels estimated from unverified self-report' in flat and 'Methodology v1.4' in flat)
+        check(f'{tag}: chart drawn as vectors (no raster image on any page)', all(len(pg.images) == 0 for pg in PdfReader(io.BytesIO(raw)).pages))
+        has_after = page.get_by_test_id('chart-after').count() == 1
+        check(f'{tag}: fix-plan legend in the PDF exactly when the page draws the outline ({has_after})', ('After the fix-first dimension reaches Level 4' in flat) == has_after)
+        has_capped = page.get_by_test_id('chart-capped-vertex').count() > 0
+        check(f'{tag}: ring legend in the PDF; capped legend exactly when the page marks a capped vertex ({has_capped})', '75/100: Level 4 score threshold' in flat and ('Capped: one answer limits the level' in flat) == has_capped)
+        check(f'{tag}: PDF states the largest weighted shortfall once, in Diagnostics; no "Held back", no "Strengths: none"', 'Held back' not in flat and 'Strengths: none' not in flat and 'Gaps: none' not in flat
+              and flat.count('Largest weighted shortfall') == 1 and flat.find('4. Diagnostics') < flat.find('Largest weighted shortfall'))
+        page_empty = page.get_by_text('No answers at the top option').count()
+        check(f'{tag}: PDF empty-strengths text matches the page ({page_empty} cards)', flat.count('No answers at the top option') == page_empty)
+        check(f'{tag}: PDF version 1.4.0', 'AI Readiness Advisor v1.4.0' in flat)
         check(f'{tag}: disclaimer on page 1 and page numbers in every footer', 'decision rests with you' in PdfReader(io.BytesIO(raw)).pages[0].extract_text().replace('\n', ' ') and all('Page ' in pg.extract_text() for pg in PdfReader(io.BytesIO(raw)).pages))
         # every number in the deterministic report appears in the PDF
         pdf_nums = set(nums(flat))
@@ -190,12 +208,41 @@ with sync_playwright() as p:
         check(f'{tag}: zero CSP violations and console errors {errors[:2]}', not errors and page.evaluate('window.__csp') == [])
         ctx.close()
 
+    # ================= v1.4: the made-up capped case, D1 answered 5,5,5,0 =================
+    ctx, page, errors = new_page(browser)
+    page.goto(URL); start(page)
+    page.get_by_role('button', name='Realistic median — mid-market manufacturer').click()
+    page.get_by_role('button', name='Back to the rubric').click()
+    for _ in range(6): page.get_by_role('button', name='Back').click()
+    fs = page.locator('fieldset')
+    for i, label in enumerate(['Integrated system with a defined schema', 'Yes, documented and enforced', 'Yes, plus ad-hoc query access', 'Never checked']):
+        fs.nth(i).get_by_label(label, exact=True).check()
+    for _ in range(7): page.get_by_role('button', name='Continue').click()
+    page.get_by_role('button', name='See my assessment').click()
+    cap = 'Level 2 — capped from Level 4 because Q1.4 scored 0 (needs 2)'
+    check('capped: cap line on the page', page.get_by_test_id('dimension-card-D1').get_by_test_id('dimension-cap').inner_text() == cap)
+    report_text = '\n'.join(s.inner_text() for s in page.locator('[data-testid=report] > section:not([data-testid=recommendations]):not([data-testid=save-report])').all())
+    with page.expect_download() as dl:
+        page.get_by_role('button', name='Download PDF').click()
+    path = f'{SHOTS}/c2-capped.pdf'; dl.value.save_as(path)
+    raw = open(path, 'rb').read()
+    flat = ' '.join('\n'.join(pg.extract_text() for pg in PdfReader(io.BytesIO(raw)).pages).split())
+    check('capped: the same cap line in the PDF', cap in flat)
+    missing = sorted({n for n in nums(report_text)} - set(nums(flat)))
+    check(f'capped: every number on the report page is in the PDF {missing[:8]}', not missing)
+    check('capped: chart drawn as vectors (no raster image)', all(len(pg.images) == 0 for pg in PdfReader(io.BytesIO(raw)).pages))
+    check('capped: the capped legend entry in the PDF', 'Capped: one answer limits the level' in flat)
+    d1_move = page.get_by_test_id('sensitivity-list').locator('li', has_text='Data maturity & accessibility').inner_text()
+    check(f'capped: D1 is in "Fix this first" (+3) on the page and in the PDF ({d1_move})', '(+3)' in d1_move and 'Data maturity & accessibility: 55 -> 58 (+3)' in flat)
+    check(f'capped: zero CSP violations and console errors {errors[:2]}', not errors and page.evaluate('window.__csp') == [])
+    ctx.close()
+
     # ================= C3: build output =================
-    html = open(os.path.join(DIST, 'index.html')).read()
+    html = open(os.path.join(DIST, 'index.html'), encoding='utf-8').read()
     refs = re.findall(r'<(?:script|link)[^>]+(?:src|href)="([^"]+)"', html)
     check(f'index.html references only same-origin assets {refs}', refs and all(r.startswith('./') for r in refs))
     main_js = [os.path.join(DIST, r[2:]) for r in refs if r.endswith('.js')]
-    check('PDF library not in the initial bundle', main_js and all('jsPDF' not in open(f).read() for f in main_js))
+    check('PDF library not in the initial bundle', main_js and all('jsPDF' not in open(f, encoding='utf-8').read() for f in main_js))
     check('CSP meta tag present in index.html', 'http-equiv="Content-Security-Policy"' in html and "connect-src 'self' https://api.anthropic.com" in html)
     browser.close()
 

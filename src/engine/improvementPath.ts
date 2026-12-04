@@ -2,14 +2,9 @@
  * v1.3 — the prerequisite as a checklist, computed from the company's own answers.
  *
  * The roadmap's first step ("close this gap") names a dimension. This module turns it into
- * concrete answer changes that bring that dimension to maturity Level 4 (v1.4):
- *   1. Every question in the dimension below the Level 4 minimum (2) is raised to its first
- *      option at or above 2, in question order, so no question caps the level.
- *   2. Then, until the dimension reaches adequate (SENSITIVITY_TARGET, 75 = 15/20, the
- *      Level 4 points threshold), repeatedly take one-option steps up among its questions:
- *      the largest step while the target is out of reach in one move, then the smallest step
- *      that reaches it, so the path stops as close to the target as whole options allow
- *      (ties in question order).
+ * concrete answer changes that bring that dimension to maturity Level 4 (v1.4). The changes
+ * are chosen by fixPlanAnswers (fixPlan.ts), the same pure selection the fix-first ranking
+ * uses, so the path's last headline always equals the ranking's "headline + gain".
  * A question raised more than once is shown as one change.
  * After each step the whole assessment is
  * recomputed with computeReadiness, so every number shown is a real engine output, and the
@@ -19,9 +14,10 @@
  * step up on its question. No model involved. Pure, like the rest of the engine.
  */
 import { SENSITIVITY_TARGET } from '../data/bands';
-import { MAX_DIMENSION_RAW, questionsByDimension } from '../data/questionBank';
-import type { DimensionId, GateId, OptionPoints, QuestionId, ReadinessInput, RubricAnswers, ScoringOutput } from '../data/types';
-import { dimensionMaturity, IMPROVEMENT_TARGET_LEVEL, questionMinimum, type MaturityLevel } from './maturity';
+import { questionsByDimension } from '../data/questionBank';
+import type { DimensionId, GateId, QuestionId, ReadinessInput, RubricAnswers, ScoringOutput } from '../data/types';
+import { fixPlanAnswers } from './fixPlan';
+import { dimensionMaturity, IMPROVEMENT_TARGET_LEVEL, type MaturityLevel } from './maturity';
 import { computeReadiness } from './readiness';
 
 export interface ImprovementStep {
@@ -60,42 +56,10 @@ const firing = (o: ScoringOutput): ReadonlySet<GateId> => new Set(o.gates.filter
 
 export function improvementPath(input: ReadinessInput, dimensionId: DimensionId, target: number = SENSITIVITY_TARGET): ImprovementPath {
   const start = computeReadiness(input);
-  const rawPerPoint = 100 / MAX_DIMENSION_RAW;
-  const dimensionOf = (a: RubricAnswers): number =>
-    questionsByDimension[dimensionId].reduce((sum, q) => sum + a[q.id], 0) * rawPerPoint;
+  // 1. The answer changes: the same pure selection the fix-first ranking uses.
+  const { answers, sequence } = fixPlanAnswers(input.rubricAnswers, dimensionId, target);
 
-  // 1a. v1.4: raise every question below the Level 4 minimum to its first option at or above it.
-  const minimum = questionMinimum(IMPROVEMENT_TARGET_LEVEL);
-  let answers: RubricAnswers = input.rubricAnswers;
-  const order: QuestionId[] = [];
-  for (const q of questionsByDimension[dimensionId]) {
-    if (answers[q.id] >= minimum) continue;
-    const next = q.options.find((o) => o.points >= minimum);
-    if (next === undefined) continue;
-    answers = { ...answers, [q.id]: next.points };
-    order.push(q.id);
-  }
-
-  // 1b. Then the largest one-option step while the target is out of reach in one move,
-  //     then the smallest step that reaches it.
-  while (dimensionOf(answers) < target) {
-    const moves = questionsByDimension[dimensionId].flatMap((q) => {
-      const next = q.options.find((o) => o.points > answers[q.id]);
-      return next === undefined ? [] : [{ id: q.id, points: next.points, gain: next.points - answers[q.id] }];
-    });
-    if (moves.length === 0) break;
-    const needed = (target - dimensionOf(answers)) / rawPerPoint;
-    const reaching = moves.filter((m) => m.gain >= needed);
-    const best = reaching.length > 0
-      ? reaching.reduce((a, b) => (b.gain < a.gain ? b : a))
-      : moves.reduce((a, b) => (b.gain > a.gain ? b : a));
-    answers = { ...answers, [best.id]: best.points as OptionPoints };
-    order.push(best.id);
-  }
-
-  // 2. One change per question, in the order each question was last raised, so a question
-  //    raised twice reads as one change and the last change is the one that reaches the target.
-  const sequence = order.filter((id, i) => order.lastIndexOf(id) === i);
+  // 2. Apply them one at a time, recomputing the whole assessment after each, for display.
   let current = start;
   let applied: RubricAnswers = input.rubricAnswers;
   let levelAfter = dimensionMaturity(applied, dimensionId).level;
