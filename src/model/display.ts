@@ -8,7 +8,9 @@ import { targetFunctionOptions } from '../data/problemStatementOptions';
  */
 export function untilText(until: string): string {
   const t = until.trim().replace(/[\s.!?;:,]+$/u, '');
-  return /^\p{Lu}\p{Ll}/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+  // A capitalised word ("The", "An") or the single-letter word "A" is lowered; "I" stays, and an
+  // acronym (two or more capitals: "API", "ERP") or an id ("D1") is left as written.
+  return /^\p{Lu}\p{Ll}/u.test(t) || /^A(?![\p{L}\p{N}])/u.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 }
 
 /**

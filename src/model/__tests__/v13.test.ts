@@ -164,6 +164,11 @@ describe('v1.3 — deferral wording (first live run, 2026-10-12)', () => {
     expect(untilText('The AI-assisted forecast drafting use case is running')).toBe('the AI-assisted forecast drafting use case is running');
     expect(untilText('SKU and sales data are consolidated')).toBe('SKU and sales data are consolidated');
     expect(untilText('D1 Data maturity & accessibility improves')).toBe('D1 Data maturity & accessibility improves');
+    // v1.4 live run: a single-letter first word.
+    expect(untilText('A single agreed source of truth exists for SKU and sales history.')).toBe('a single agreed source of truth exists for SKU and sales history');
+    expect(untilText('I have confirmed the policy with legal')).toBe('I have confirmed the policy with legal');
+    expect(untilText('API access is stable on the core systems')).toBe('API access is stable on the core systems');
+    expect(untilText('ERP data is reconciled weekly')).toBe('ERP data is reconciled weekly');
   });
 });
 
